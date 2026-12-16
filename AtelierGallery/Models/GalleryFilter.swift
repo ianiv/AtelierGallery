@@ -8,11 +8,13 @@ nonisolated struct GalleryFilter: Hashable, Sendable {
     case videos
   }
 
-  /// The ratings to show, 0 for unrated and 1...5 for stars. Empty shows every rating.
+  /// The ratings to show, 0 for unrated and 1...5 for stars. Empty, like all six, shows every rating.
   var ratings: Set<Int> = []
   var kind = Kind.all
 
-  var isActive: Bool { !ratings.isEmpty || kind != .all }
+  var isActive: Bool { filtersRatings || kind != .all }
+
+  private var filtersRatings: Bool { !ratings.isEmpty && !ratings.isSuperset(of: 0...5) }
 
   func matches(_ image: GalleryImage) -> Bool {
     matches(rating: image.rating, isVideo: image.isVideo)
@@ -20,7 +22,7 @@ nonisolated struct GalleryFilter: Hashable, Sendable {
 
   /// Depth maps aren't videos, so they count as images.
   func matches(rating: Int, isVideo: Bool) -> Bool {
-    guard ratings.isEmpty || ratings.contains(rating) else { return false }
+    guard !filtersRatings || ratings.contains(rating) else { return false }
     switch kind {
     case .all: return true
     case .images: return !isVideo
@@ -45,7 +47,7 @@ nonisolated struct GalleryFilter: Hashable, Sendable {
   }
 
   private var ratingSummary: String? {
-    guard !ratings.isEmpty else { return nil }
+    guard filtersRatings else { return nil }
     let parts =
       (ratings.contains(0) ? ["Unrated"] : [])
       + starRuns.map { run in
@@ -55,7 +57,7 @@ nonisolated struct GalleryFilter: Hashable, Sendable {
   }
 
   private var spokenRatingSummary: String? {
-    guard !ratings.isEmpty else { return nil }
+    guard filtersRatings else { return nil }
     let parts =
       (ratings.contains(0) ? ["unrated"] : [])
       + starRuns.map { run in

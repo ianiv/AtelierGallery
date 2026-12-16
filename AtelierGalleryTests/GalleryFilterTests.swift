@@ -25,6 +25,16 @@ struct GalleryFilterTests {
     #expect((0...5).filter { filter.matches(image(rating: $0)) } == [2, 4])
   }
 
+  @Test func everyRatingSelectedIsNoRatingFilter() {
+    let filter = GalleryFilter(ratings: Set(0...5))
+    #expect(!filter.isActive)
+    #expect(filter.matches(image(rating: 3)))
+    #expect(filter.summary == "")
+    let videos = GalleryFilter(ratings: Set(0...5), kind: .videos)
+    #expect(videos.summary == "Videos")
+    #expect(GalleryFilter(ratings: Set(1...5)).isActive)
+  }
+
   @Test func unratedIsARatingOfItsOwn() {
     let filter = GalleryFilter(ratings: [0])
     #expect(filter.matches(image(rating: 0)))
