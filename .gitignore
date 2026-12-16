@@ -5,3 +5,4 @@ DerivedData/
 .swiftpm/
 *.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 .orchestrate/
+Design/Icon/Previews/

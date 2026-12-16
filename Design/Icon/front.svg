@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff7a59"/>
+      <stop offset=".55" stop-color="#ffb86b"/>
+      <stop offset="1" stop-color="#ffe2a8"/>
+    </linearGradient>
+    <clipPath id="image">
+      <rect x="-256" y="-202" width="512" height="404" rx="14"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(442 619) rotate(-6) scale(0.93)">
+    <rect x="-282" y="-228" width="564" height="456" rx="30" fill="#fbf7f0"/>
+    <g clip-path="url(#image)">
+      <g transform="translate(-256 -202) scale(1.2427) translate(-306 -226)">
+        <rect x="306" y="226" width="412" height="326" fill="url(#sky)"/>
+        <circle cx="610" cy="400" r="62" fill="#fff4d6"/>
+        <path d="M306,460 Q400,380 512,445 T718,425 V552 H306Z" fill="#7b4fd6"/>
+        <path d="M306,505 Q440,445 560,500 T718,495 V552 H306Z" fill="#4a2f9e"/>
+      </g>
+    </g>
+  </g>
+</svg>
