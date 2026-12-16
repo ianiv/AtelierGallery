@@ -95,11 +95,11 @@ struct ViewerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     case .missing(let error):
       ContentUnavailableView {
-        Label(error?.title ?? "Image Not Found", systemImage: error?.symbolName ?? "questionmark.square.dashed")
+        Label(missingTitle(error), systemImage: error?.symbolName ?? "questionmark.square.dashed")
       } description: {
-        Text(error.map { "\($0.explanation)\n\n\($0.recovery)" } ?? "It may have been deleted in Atelier.")
+        Text(missingDescription(error))
       } actions: {
-        if error != nil {
+        if model.canRetryStart {
           Button("Try Again") { model.retryStart() }
             .buttonStyle(.glassProminent)
             .accessibilityIdentifier("viewer.retry")
@@ -176,6 +176,18 @@ struct ViewerView: View {
 
   private var currentDownload: OriginalDownload? {
     model.currentID.map { context.originals.downloads.download(for: $0, in: model.grid.project) }
+  }
+
+  private func missingTitle(_ error: GalleryError?) -> String {
+    if let error { return error.title }
+    return model.canRetryStart ? "Couldn't Load the Image" : "Image Not Found"
+  }
+
+  private func missingDescription(_ error: GalleryError?) -> String {
+    if let error { return "\(error.explanation)\n\n\(error.recovery)" }
+    return model.canRetryStart
+      ? "The project's images stopped loading before this one."
+      : "It may have been deleted in Atelier."
   }
 
   private func videoLabel(_ image: GalleryImage) -> String {

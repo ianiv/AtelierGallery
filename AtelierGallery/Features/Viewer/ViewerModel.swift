@@ -58,6 +58,12 @@ final class ViewerModel {
     }
   }
 
+  /// A start that failed with an error, or before the grid reached the end of the project, may load if tried again.
+  var canRetryStart: Bool {
+    guard case .missing(let error) = startState else { return false }
+    return error != nil || grid.canLoadMore
+  }
+
   func retryStart() {
     guard case .missing = startState else { return }
     grid.retry()

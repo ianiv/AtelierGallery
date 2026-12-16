@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import AtelierGallery
@@ -26,10 +27,23 @@ struct ViewerModelTests {
     let model = ViewerModel(grid: grid(FakeProject(count: 10)), start: ImageID("missing"))
     await model.resolveStart()
     #expect(model.startState == .missing(nil))
+    #expect(!model.canRetryStart)
     model.retryStart()
     #expect(model.startAttempt == 1)
     await model.resolveStart()
     #expect(model.startState == .missing(nil))
+  }
+
+  @Test func aStartStoppedByAnUnexpectedFailureCanBeRetried() async {
+    let project = FakeProject(count: 300, failure: CocoaError(.fileReadUnknown), failures: 2)
+    let model = ViewerModel(grid: grid(project), start: FakeProject.image(250).id)
+    await model.resolveStart()
+    #expect(model.startState == .missing(nil))
+    #expect(model.canRetryStart)
+
+    model.retryStart()
+    await model.resolveStart()
+    #expect(model.startState == .ready)
   }
 
   @Test func pageErrorsShowOnceTheViewerIsReady() async {
@@ -76,5 +90,15 @@ struct GalleryImageAccessibilityTests {
     let image = FakeProject.image(3)
     #expect(image.accessibilitySummary.hasPrefix("Image, "))
     #expect(!image.accessibilitySummary.contains(image.prompt))
+  }
+
+  @Test func summarySpellsOutAVideosDuration() {
+    let still = FakeProject.image(3)
+    let video = GalleryImage(
+      id: still.id, kind: .video, width: 1024, height: 1024, createdAt: still.createdAt, prompt: still.prompt,
+      negativePrompt: "", model: "LTX", seed: 3, rating: 0, isVideo: true,
+      video: VideoInfo(durationSeconds: 11.6, frameCount: 290, fps: 25, imported: false), isDepthMap: false
+    )
+    #expect(video.accessibilitySummary.hasPrefix("Video, 12 seconds, "))
   }
 }
