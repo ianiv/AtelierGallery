@@ -121,4 +121,28 @@ struct GridModelsTests {
     await wait { !editor.hasUnsavedChanges }
     #expect(reopened.ratings.failure == nil)
   }
+
+  @Test func leavingAProjectStopsItsFullLoad() async {
+    let pages = FakeProject(count: 1200, holdsRequests: true)
+    let model = grids.model(
+      for: project,
+      makeModel: { editor in
+        GridModel(
+          project: project,
+          loadPage: { cursor, limit in try await pages.page(cursor: cursor, limit: limit) },
+          ratings: editor,
+          filter: GalleryFilter(kind: .videos)
+        )
+      },
+      makeEditor: { RatingEditor(write: RatingEditor.readOnly) }
+    )
+    let load = Task { await model.loadFirstPage() }
+    await pages.waitUntilHolding()
+    grids.keep(only: [])
+    pages.release()
+    await load.value
+    #expect(model.allImages.isEmpty)
+    #expect(model.loadState == .idle)
+    #expect(pages.cursors == [nil])
+  }
 }

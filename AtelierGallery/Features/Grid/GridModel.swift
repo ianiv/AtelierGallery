@@ -46,6 +46,8 @@ final class GridModel {
   @ObservationIgnored private var indices: [ImageID: Int] = [:]
   @ObservationIgnored private var allIndices: [ImageID: Int] = [:]
   @ObservationIgnored private var loadAllTask: Task<Void, Never>?
+  /// Set while a refresh waits for its first page, so a filter change that drops the page can refresh again.
+  @ObservationIgnored private var isRefreshing = false
   @ObservationIgnored private var nextCursor: String?
   @ObservationIgnored private var hasLoadedFirstPage = false
   @ObservationIgnored private var pageTask: Task<Void, Never>?
@@ -159,6 +161,7 @@ final class GridModel {
     invalidateLoads()
     let generation = generation
     let limit = pageLimit
+    isRefreshing = true
     loadState = .loading
     let task = Task { [loadPage] in
       let result = await capture { try await loadPage(nil, limit) }
@@ -182,12 +185,23 @@ final class GridModel {
     prefetchedRange = nil
     focusedImage = nil
     cancelPrefetches()
+    if isRefreshing {
+      Task { await refresh() }
+      return
+    }
     guard error == nil else { return }
     if filter.isActive {
       Task { await loadAll() }
     } else if !hasLoadedFirstPage {
       requestNextPage()
     }
+  }
+
+  /// Stops loading, for a model that is no longer shown. A page on its way is dropped.
+  func stopLoading() {
+    invalidateLoads()
+    isRefreshing = false
+    if loadState == .loading { loadState = hasLoadedFirstPage ? .loaded : .idle }
   }
 
   /// Pages in until `image` is loaded, for a viewer opened on an image the grid hasn't reached. Gives up when a
@@ -278,9 +292,13 @@ final class GridModel {
     generation += 1
   }
 
+  /// Stops when a page brings nothing new or the Mac hands back a cursor already followed, so a cycle of cursors
+  /// can't page forever.
   private func pageThroughAll(generation: Int) async {
+    var followed: Set<String?> = []
     while generation == self.generation, canLoadMore, error == nil {
       let before = (count: allImages.count, cursor: nextCursor)
+      guard followed.insert(nextCursor).inserted else { return }
       if pageTask == nil { startPageLoad() }
       await pageTask?.value
       if allImages.count == before.count, nextCursor == before.cursor { return }
@@ -301,6 +319,7 @@ final class GridModel {
   private func finishPage(_ result: Result<ImagePage, any Error>, generation: Int, replacing: Bool) {
     guard generation == self.generation else { return }
     pageTask = nil
+    if replacing { isRefreshing = false }
     switch result {
     case .success(let page):
       if replacing {

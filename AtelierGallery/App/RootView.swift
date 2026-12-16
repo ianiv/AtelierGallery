@@ -80,12 +80,12 @@ struct RootView: View {
       GridView(
         project: project,
         context: context,
-        model: grids.model(for: project.id, context: context, filter: model.gridFilter),
+        model: grids.model(for: project.id, context: context, filter: { model.gridFilter }),
         zoomNamespace: zoomNamespace
       )
     case .viewer(let project, let image):
       ViewerView(
-        grid: grids.model(for: project, context: context, filter: model.gridFilter),
+        grid: grids.model(for: project, context: context, filter: { model.gridFilter }),
         start: image,
         context: context,
         zoomNamespace: zoomNamespace

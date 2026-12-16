@@ -16,9 +16,11 @@ final class GridModels {
     }
   }
 
-  /// The open project's model, or a new one showing `filter`.
-  func model(for project: ProjectID, context: GalleryContext, filter: GalleryFilter) -> GridModel {
+  /// The open project's model, or a new one showing the filter `filter` returns. `filter` is only called for a new
+  /// model, so a view calling this doesn't depend on the filter.
+  func model(for project: ProjectID, context: GalleryContext, filter: () -> GalleryFilter) -> GridModel {
     if contextID != ObjectIdentifier(context) {
+      for model in models.values { model.stopLoading() }
       models = [:]
       editors = [:]
       contextID = ObjectIdentifier(context)
@@ -26,7 +28,7 @@ final class GridModels {
     let client = context.client
     return model(
       for: project,
-      makeModel: { GridModel(project: project, context: context, ratings: $0, filter: filter) },
+      makeModel: { GridModel(project: project, context: context, ratings: $0, filter: filter()) },
       makeEditor: { RatingEditor { image, rating in try await client.setRating(rating, for: image, in: project) } }
     )
   }
@@ -44,6 +46,7 @@ final class GridModels {
 
   /// Drops the models of projects no longer on the navigation stack, and their editors unless a change is unsaved.
   func keep(only projects: Set<ProjectID>) {
+    for (project, model) in models where !projects.contains(project) { model.stopLoading() }
     models = models.filter { projects.contains($0.key) }
     editors = editors.filter { projects.contains($0.key) || $0.value.hasUnsavedChanges }
   }

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import AtelierGallery
@@ -214,5 +215,62 @@ struct GridModelFilterTests {
     await wait { model.allImages.count == 200 }
     #expect(project.limits == [500, 200])
     #expect(model.images.count == 200)
+  }
+
+  @Test func aFilterChangeDuringARefreshRefreshesAgain() async {
+    let project = FakeProject(count: 300, holdsRequests: true)
+    let model = model(project)
+    let first = Task { await model.loadFirstPage() }
+    await project.waitUntilHolding()
+    project.release()
+    await first.value
+
+    let refresh = Task { await model.refresh() }
+    await project.waitUntilHolding()
+    model.apply(GalleryFilter(kind: .images))
+    await project.waitUntilHolding(2)
+    project.release()
+    await refresh.value
+    project.release()
+    await wait { model.allImages.count == 300 }
+    #expect(project.cursors == [nil, nil, nil])
+    #expect(project.limits == [200, 200, 500])
+  }
+
+  @Test(arguments: [
+    (["A": "A"], [nil, "A"]),
+    (["A": "B", "B": "A"], [nil, "A", "B"]),
+  ])
+  func aFullLoadStopsAtACursorAlreadyFollowed(next: [String: String], expected: [String?]) async {
+    let pages = CyclingPages(next: next)
+    let model = GridModel(
+      project: ProjectID("TGlyYQ"),
+      loadPage: { cursor, _ in pages.page(cursor: cursor) },
+      filter: Self.fiveStars
+    )
+    await model.loadFirstPage()
+    #expect(pages.cursors == expected)
+  }
+}
+
+/// Serves ten new images per request whatever the cursor, starting at cursor "A" and then following `next`.
+nonisolated final class CyclingPages: Sendable {
+  private let next: [String: String]
+  private let requests = Mutex<[String?]>([])
+
+  init(next: [String: String]) {
+    self.next = next
+  }
+
+  var cursors: [String?] { requests.withLock { $0 } }
+
+  func page(cursor: String?) -> ImagePage {
+    let count = requests.withLock { requests in
+      requests.append(cursor)
+      return requests.count
+    }
+    let images = ((count - 1) * 10..<count * 10).map { FakeProject.image($0) }
+    let nextCursor = cursor.map { next[$0] } ?? "A"
+    return ImagePage(images: images, nextCursor: nextCursor, total: 1000)
   }
 }
