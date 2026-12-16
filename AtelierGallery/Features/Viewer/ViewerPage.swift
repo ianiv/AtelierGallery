@@ -10,6 +10,8 @@ struct ViewerPage: View {
   let project: ProjectID
   let context: GalleryContext
   let isCurrent: Bool
+  /// The screen's safe area. The pager ignores it so images can fill the screen, but the page's controls keep to it.
+  let safeArea: EdgeInsets
   let onSingleTap: () -> Void
   let onZoomChange: (Bool) -> Void
 
@@ -27,6 +29,7 @@ struct ViewerPage: View {
     project: ProjectID,
     context: GalleryContext,
     isCurrent: Bool,
+    safeArea: EdgeInsets,
     gridSpec: GridThumbnailSpec?,
     onSingleTap: @escaping () -> Void,
     onZoomChange: @escaping (Bool) -> Void
@@ -35,6 +38,7 @@ struct ViewerPage: View {
     self.project = project
     self.context = context
     self.isCurrent = isCurrent
+    self.safeArea = safeArea
     self.onSingleTap = onSingleTap
     self.onZoomChange = onZoomChange
     let seed = gridSpec.flatMap { spec in
@@ -72,7 +76,8 @@ struct ViewerPage: View {
     .overlay(alignment: .topTrailing) {
       if let upgradeProgress {
         UpgradeProgressRing(progress: upgradeProgress)
-          .padding(16)
+          .padding(.top, safeArea.top + 12)
+          .padding(.trailing, safeArea.trailing + 16)
           .transition(.opacity)
       }
     }

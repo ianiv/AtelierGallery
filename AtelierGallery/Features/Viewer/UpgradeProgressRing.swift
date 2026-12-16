@@ -9,16 +9,16 @@ struct UpgradeProgressRing: View {
   var body: some View {
     ZStack {
       Circle()
-        .stroke(.white.opacity(0.25), lineWidth: 3)
+        .stroke(.secondary.opacity(0.35), lineWidth: 3)
       Circle()
         .trim(from: 0, to: min(max(progress, 0.02), 1))
-        .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+        .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
         .rotationEffect(.degrees(-90))
         .animation(.linear(duration: 0.2), value: progress)
     }
     .frame(width: side, height: side)
     .padding(8)
-    .glassEffect(.regular.tint(.black.opacity(0.2)), in: .circle)
+    .glassEffect(.regular, in: .circle)
     .accessibilityElement()
     .accessibilityLabel("Loading original")
     .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))

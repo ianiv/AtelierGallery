@@ -8,6 +8,7 @@ struct ViewerView: View {
 
   @Environment(AppModel.self) private var app
   @State private var modelBox = LazyBox<ViewerModel>()
+  @State private var safeArea = EdgeInsets()
 
   private var model: ViewerModel {
     modelBox { ViewerModel(grid: grid, start: start) }
@@ -16,6 +17,7 @@ struct ViewerView: View {
   var body: some View {
     @Bindable var model = model
     content
+      .onGeometryChange(for: EdgeInsets.self, of: \.safeAreaInsets) { safeArea = $0 }
       .background(model.isChromeHidden ? Color.black : Color(.systemBackground))
       .navigationTitle(model.positionText)
       .navigationSubtitle(model.current.map { $0.createdAt.formatted(date: .abbreviated, time: .shortened) } ?? "")
@@ -86,6 +88,7 @@ struct ViewerView: View {
             project: model.grid.project,
             context: context,
             isCurrent: image.id == model.currentID,
+            safeArea: safeArea,
             gridSpec: model.grid.thumbnailSpec,
             onSingleTap: toggleChrome,
             onZoomChange: { isZoomed in
