@@ -1,0 +1,10 @@
+// Signing and bundle IDs for every target.
+//
+// Simulator builds need nothing here. To run on a device, copy Config/Local.xcconfig.example to
+// Config/Local.xcconfig (it is not committed) and set your team ID and a bundle ID prefix of your own:
+// bundle IDs are unique across all teams, so the default prefix only signs for its owner.
+
+DEVELOPMENT_TEAM =
+BUNDLE_ID_PREFIX = ca.blogaholics
+
+#include? "Local.xcconfig"

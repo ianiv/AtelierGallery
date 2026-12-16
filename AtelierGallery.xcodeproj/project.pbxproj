@@ -200,6 +200,7 @@
 		884569906B1FD6F0CF65A615 /* AtelierGallery.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AtelierGallery.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8B08F07D03F166705FBFD52C /* GalleryEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryEndpoint.swift; sourceTree = "<group>"; };
 		8C199C685D71254A424BFC8A /* RatingEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingEditorTests.swift; sourceTree = "<group>"; };
+		8E3213A4B090946BEAAF2753 /* AtelierGallery.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AtelierGallery.xcconfig; sourceTree = "<group>"; };
 		8F79657C4CB38886A92DC1FC /* GalleryJSON.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryJSON.swift; sourceTree = "<group>"; };
 		8FBFF68BE7E806E79AA568A9 /* PairingLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingLink.swift; sourceTree = "<group>"; };
 		8FC855560FC05689C49947D2 /* GridModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridModel.swift; sourceTree = "<group>"; };
@@ -433,6 +434,7 @@
 				02384F2F774280016298770D /* AtelierGallery */,
 				B316A972C150F03E6ACE556F /* AtelierGalleryTests */,
 				D7FFA065E0B4E1D8B18C60E1 /* AtelierGalleryUITests */,
+				FA329725541985230718B811 /* Config */,
 				F85E426CD6188D156373D4A4 /* Products */,
 			);
 			indentWidth = 2;
@@ -554,6 +556,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		FA329725541985230718B811 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				8E3213A4B090946BEAAF2753 /* AtelierGallery.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		FC530EFC689B2F69C564ADC5 /* Server */ = {
 			isa = PBXGroup;
 			children = (
@@ -630,15 +640,15 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					2647A8502930C76DDF5365B8 = {
-						DevelopmentTeam = 7EN8DG9MKN;
+						DevelopmentTeam = "";
 						TestTargetID = 5920823D22B3901CD7B05425;
 					};
 					5920823D22B3901CD7B05425 = {
-						DevelopmentTeam = 7EN8DG9MKN;
+						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 					6C4DAC822D3DE1DC00331D7E = {
-						DevelopmentTeam = 7EN8DG9MKN;
+						DevelopmentTeam = "";
 					};
 				};
 			};
@@ -856,7 +866,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = ca.blogaholics.AtelierGalleryTests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).AtelierGalleryTests";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AtelierGallery.app/AtelierGallery";
@@ -873,7 +883,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = ca.blogaholics.AtelierGalleryTests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).AtelierGalleryTests";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AtelierGallery.app/AtelierGallery";
@@ -882,6 +892,7 @@
 		};
 		AFD7597AB1EE9D5C387C0A22 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 8E3213A4B090946BEAAF2753 /* AtelierGallery.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -916,7 +927,6 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 7EN8DG9MKN;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -959,7 +969,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = ca.blogaholics.AtelierGalleryUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).AtelierGalleryUITests";
 				SDKROOT = iphoneos;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -989,7 +999,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = ca.blogaholics.AtelierGallery;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).AtelierGallery";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -997,6 +1007,7 @@
 		};
 		ED80CDD82D0FF7AFE8EFEF49 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 8E3213A4B090946BEAAF2753 /* AtelierGallery.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -1031,7 +1042,6 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 7EN8DG9MKN;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -1067,7 +1077,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = ca.blogaholics.AtelierGalleryUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).AtelierGalleryUITests";
 				SDKROOT = iphoneos;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1097,7 +1107,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = ca.blogaholics.AtelierGallery;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).AtelierGallery";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
