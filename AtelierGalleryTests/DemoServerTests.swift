@@ -82,6 +82,20 @@ struct DemoServerTests {
     }
   }
 
+  @Test func busyOriginalScenarioRefusesEachOriginalTwice() async throws {
+    let harness = harness(.busyOriginal)
+    let project = try #require(try await harness.client.projects().first)
+    let cover = try #require(project.coverImageID)
+    let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+    for _ in 0..<DemoServer.busyOriginalRefusals {
+      await #expect(throws: GalleryError.busy(retryAfter: .seconds(1))) {
+        _ = try await harness.client.downloadOriginal(cover, in: project.id, into: directory)
+      }
+    }
+    let file = try await harness.client.downloadOriginal(cover, in: project.id, into: directory)
+    #expect(file.filename.hasSuffix(".png"))
+  }
+
   @Test func pagesOfflineScenarioFailsOnlyImagePages() async throws {
     let harness = harness(.pagesOffline)
     let project = try #require(try await harness.client.projects().first)

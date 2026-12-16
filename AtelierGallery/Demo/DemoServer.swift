@@ -1,19 +1,40 @@
 #if DEBUG
 import Foundation
+import Synchronization
 import UIKit
 
 nonisolated struct DemoResponse: Sendable {
   var status: Int
   var headers: [String: String] = [:]
   var body = Data()
+  /// How long the server works before it answers, on top of the network latency.
+  var renderTime: Duration = .zero
+  /// How long the body takes to arrive, sent in chunks so download progress moves.
+  var transferTime: Duration = .zero
 }
 
 /// Answers gallery API requests the way contract v1 describes, from `DemoFixtures`.
 nonisolated struct DemoServer: Sendable {
-  static let shared = DemoServer(scenario: LaunchOptions.current.scenario, latency: LaunchOptions.current.latency)
+  static let shared = DemoServer(
+    scenario: LaunchOptions.current.scenario,
+    latency: LaunchOptions.current.latency,
+    originalTime: LaunchOptions.current.originalTime
+  )
+
+  /// In the busy-original scenario, how many times each original is refused before it is served.
+  static let busyOriginalRefusals = 2
 
   let scenario: DemoScenario
   let latency: Duration
+  /// How long an original takes, split evenly between rendering it and sending it.
+  let originalTime: Duration
+  private let originalRequests = RequestCounter()
+
+  init(scenario: DemoScenario, latency: Duration, originalTime: Duration = .zero) {
+    self.scenario = scenario
+    self.latency = latency
+    self.originalTime = originalTime
+  }
 
   var effectiveLatency: Duration { scenario == .slow ? latency + .seconds(2) : latency }
 
@@ -120,12 +141,13 @@ nonisolated struct DemoServer: Sendable {
   }
 
   private func original(at index: Int, in project: DemoFixtures.Project) -> DemoResponse {
-    if scenario == .busy {
+    let image = DemoFixtures.image(at: index, in: project)
+    let requests = originalRequests.count("\(project.id)/\(image.id)")
+    if scenario == .busy || (scenario == .busyOriginal && requests <= Self.busyOriginalRefusals) {
       var response = error(503, "busy", "Atelier is rendering other originals.")
-      response.headers["Retry-After"] = "2"
+      response.headers["Retry-After"] = scenario == .busy ? "2" : "1"
       return response
     }
-    let image = DemoFixtures.image(at: index, in: project)
     let data = Self.render(image, index: index, shortSide: 2048 / max(image.aspectRatio, 1 / image.aspectRatio)).pngData()
     let name = "\(project.name) \(index)-\(image.seed).png"
     let ascii = String(name.unicodeScalars.map { $0.isASCII ? Character($0) : "_" })
@@ -135,7 +157,13 @@ nonisolated struct DemoServer: Sendable {
       "Content-Disposition": "attachment; filename=\"\(ascii)\"; filename*=UTF-8''\(encoded)",
     ]
     if image.isVideo { headers["X-Atelier-Poster"] = "1" }
-    return DemoResponse(status: 200, headers: headers, body: data ?? Data())
+    return DemoResponse(
+      status: 200,
+      headers: headers,
+      body: data ?? Data(),
+      renderTime: originalTime / 2,
+      transferTime: originalTime / 2
+    )
   }
 
   private func json(_ value: some Encodable) -> DemoResponse {
@@ -174,6 +202,18 @@ nonisolated struct DemoServer: Sendable {
         at: CGPoint(x: (size.width - textSize.width) / 2, y: (size.height - textSize.height) / 2),
         withAttributes: attributes
       )
+    }
+  }
+}
+/// Counts requests per path, shared by every copy of a `DemoServer`.
+private nonisolated final class RequestCounter: Sendable {
+  private let counts = Mutex<[String: Int]>([:])
+
+  /// Records one more request for `path` and returns how many there have been.
+  func count(_ path: String) -> Int {
+    counts.withLock { counts in
+      counts[path, default: 0] += 1
+      return counts[path, default: 0]
     }
   }
 }

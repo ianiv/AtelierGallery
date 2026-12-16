@@ -9,6 +9,8 @@ nonisolated enum DemoScenario: String, Sendable, CaseIterable {
   case galleryOff = "gallery-off"
   case oldAPI = "old-api"
   case busy
+  /// Each original is refused as busy a couple of times, then served.
+  case busyOriginal = "busy-original"
   case slow
   /// Projects load, but every page of images times out.
   case pagesOffline = "pages-offline"

@@ -22,7 +22,11 @@ nonisolated final class DemoURLProtocol: URLProtocol {
       try? await Task.sleep(for: server.effectiveLatency)
       guard !Task.isCancelled else { return }
       let result = Result { () throws(URLError) in try server.respond(to: request) }
-      loader.loader.deliver(result, for: request)
+      if case .success(let response) = result, response.renderTime > .zero {
+        try? await Task.sleep(for: response.renderTime)
+        guard !Task.isCancelled else { return }
+      }
+      await loader.loader.deliver(result, for: request)
     }
     work.withLock { $0 = task }
   }
@@ -34,7 +38,7 @@ nonisolated final class DemoURLProtocol: URLProtocol {
     }
   }
 
-  private func deliver(_ result: Result<DemoResponse, URLError>, for request: URLRequest) {
+  private func deliver(_ result: Result<DemoResponse, URLError>, for request: URLRequest) async {
     switch result {
     case .failure(let error):
       client?.urlProtocol(self, didFailWithError: error)
@@ -48,7 +52,18 @@ nonisolated final class DemoURLProtocol: URLProtocol {
         return
       }
       client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-      if !demo.body.isEmpty { client?.urlProtocol(self, didLoad: demo.body) }
+      let chunks = demo.transferTime > .zero ? 20 : 1
+      let chunkSize = max((demo.body.count + chunks - 1) / chunks, 1)
+      var offset = 0
+      while offset < demo.body.count {
+        if offset > 0 {
+          try? await Task.sleep(for: demo.transferTime / chunks)
+          if Task.isCancelled { return }
+        }
+        let end = min(offset + chunkSize, demo.body.count)
+        client?.urlProtocol(self, didLoad: demo.body.subdata(in: offset..<end))
+        offset = end
+      }
       client?.urlProtocolDidFinishLoading(self)
     }
   }

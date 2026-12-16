@@ -36,6 +36,8 @@ nonisolated struct LaunchOptions: Sendable {
   let columns: Int?
   /// How long the demo original upgrade takes, in seconds; unset uses the real upgrade against the demo server.
   let originalSeconds: Double?
+  /// How long the demo server takes to render and send an original.
+  let originalTime: Duration
 
   init(defaults: UserDefaults) {
     isDemo = defaults.bool(forKey: "AGDemo")
@@ -46,6 +48,9 @@ nonisolated struct LaunchOptions: Sendable {
     route = defaults.string(forKey: "AGRoute").flatMap(InitialRoute.init)
     let columns = defaults.integer(forKey: "AGColumns")
     self.columns = columns > 0 ? columns : nil
+    let originalTimeSeconds =
+      defaults.object(forKey: "AGDemoOriginalTime") == nil ? 2 : defaults.double(forKey: "AGDemoOriginalTime")
+    originalTime = .milliseconds(Int(max(originalTimeSeconds, 0) * 1000))
     originalSeconds = defaults.object(forKey: "AGDemoOriginalSeconds") == nil ? nil : defaults.double(forKey: "AGDemoOriginalSeconds")
   }
 
