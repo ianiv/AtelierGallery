@@ -1,0 +1,44 @@
+import Foundation
+import SwiftUI
+
+/// Everything needed to talk to the paired Mac, replaced as a whole when the pairing changes.
+nonisolated final class GalleryContext: Sendable {
+  let serverID: UUID
+  let client: GalleryClient
+  let thumbnails: ThumbnailPipeline
+  let cacheRoot: URL
+
+  init(serverID: UUID, client: GalleryClient, thumbnails: ThumbnailPipeline, cacheRoot: URL = CacheLocations.defaultRoot) {
+    self.serverID = serverID
+    self.client = client
+    self.thumbnails = thumbnails
+    self.cacheRoot = cacheRoot
+  }
+
+  convenience init(
+    serverID: UUID,
+    endpoint: GalleryEndpoint,
+    session: URLSession = GallerySession.shared,
+    cacheRoot: URL = CacheLocations.defaultRoot
+  ) {
+    let client = GalleryClient(endpoint: endpoint, session: session)
+    let disk = DiskCache(directory: CacheLocations.thumbnails(for: serverID, root: cacheRoot))
+    self.init(
+      serverID: serverID,
+      client: client,
+      thumbnails: ThumbnailPipeline(client: client, disk: disk),
+      cacheRoot: cacheRoot
+    )
+  }
+
+  func thumbnailKey(_ image: ImageID, in project: ProjectID, maxPixel: Int) -> ThumbnailKey {
+    ThumbnailKey(serverID: serverID, project: project, image: image, maxPixel: maxPixel)
+  }
+
+  var originalsDirectory: URL { CacheLocations.originals(for: serverID, root: cacheRoot) }
+  var listingsDirectory: URL { CacheLocations.listings(for: serverID, root: cacheRoot) }
+}
+
+extension EnvironmentValues {
+  @Entry var galleryContext: GalleryContext?
+}

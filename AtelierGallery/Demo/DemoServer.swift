@@ -1,0 +1,179 @@
+#if DEBUG
+import Foundation
+import UIKit
+
+nonisolated struct DemoResponse: Sendable {
+  var status: Int
+  var headers: [String: String] = [:]
+  var body = Data()
+}
+
+/// Answers gallery API requests the way contract v1 describes, from `DemoFixtures`.
+nonisolated struct DemoServer: Sendable {
+  static let shared = DemoServer(scenario: LaunchOptions.current.scenario, latency: LaunchOptions.current.latency)
+
+  let scenario: DemoScenario
+  let latency: Duration
+
+  var effectiveLatency: Duration { scenario == .slow ? latency + .seconds(2) : latency }
+
+  func respond(to request: URLRequest) throws(URLError) -> DemoResponse {
+    if scenario == .offline { throw URLError(.cannotFindHost) }
+    guard request.value(forHTTPHeaderField: "Authorization") == "Bearer \(DemoFixtures.token)", scenario != .unauthorized
+    else { return DemoResponse(status: 401) }
+    if scenario == .forbidden { return DemoResponse(status: 403) }
+    guard let url = request.url, request.httpMethod == nil || request.httpMethod == "GET" else {
+      return error(405, "method_not_allowed", "Only GET is supported.")
+    }
+    if scenario == .galleryOff { return error(404, "not_found", "Not found.") }
+    let basePath = DemoFixtures.baseURL.path()
+    let path = url.path()
+    guard path.hasPrefix(basePath) else { return error(404, "not_found", "Not found.") }
+    let parts = path.dropFirst(basePath.count).split(separator: "/").map(String.init)
+    let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    return route(parts, query: query)
+  }
+
+  private func route(_ parts: [String], query: [URLQueryItem]) -> DemoResponse {
+    func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
+    if parts == ["info"] { return info() }
+    if parts == ["projects"] { return json(ProjectList(projects: DemoFixtures.projects.map(DemoFixtures.summary))) }
+    guard parts.count >= 3, parts[0] == "projects", parts[2] == "images",
+      let project = DemoFixtures.project(ProjectID(parts[1]))
+    else { return error(404, "project_not_found", "No such project.") }
+    if parts.count == 3 {
+      return page(in: project, cursor: value("cursor"), limit: value("limit"))
+    }
+    guard let index = DemoFixtures.index(of: ImageID(parts[3]), in: project) else {
+      return error(404, "image_not_found", "No such image.")
+    }
+    switch parts.dropFirst(4).first {
+    case nil where parts.count == 4:
+      return json(DemoFixtures.image(at: index, in: project))
+    case "thumbnail" where parts.count == 5:
+      let size = value("size").flatMap(ThumbnailSize.init(rawValue:)) ?? .large
+      return thumbnail(at: index, in: project, size: size)
+    case "original" where parts.count == 5:
+      return original(at: index, in: project)
+    default:
+      return error(404, "not_found", "Not found.")
+    }
+  }
+
+  private func info() -> DemoResponse {
+    json(
+      ServerInfo(
+        api: ServerInfo.expectedAPI,
+        version: scenario == .oldAPI ? 2 : ServerInfo.supportedVersion,
+        serverName: DemoFixtures.serverName,
+        appVersion: DemoFixtures.appVersion,
+        thumbnailSizes: ThumbnailSize.allCases.map(\.rawValue)
+      )
+    )
+  }
+
+  private func page(in project: DemoFixtures.Project, cursor: String?, limit: String?) -> DemoResponse {
+    let limit = limit.flatMap(Int.init) ?? 100
+    guard (1...500).contains(limit) else { return error(400, "bad_request", "limit must be 1...500.") }
+    var start = 0
+    if let cursor {
+      guard let tensorID = Self.tensorID(fromCursor: cursor) else { return error(400, "bad_request", "Malformed cursor.") }
+      start = max(10_000 + project.imageCount - tensorID + 1, 0)
+    }
+    let end = min(start + limit, project.imageCount)
+    let images = start < end ? (start..<end).map { DemoFixtures.image(at: $0, in: project) } : []
+    let next = end < project.imageCount ? images.last.map(Self.cursor(after:)) : nil
+    return json(ImagePage(images: images, nextCursor: next, total: project.imageCount))
+  }
+
+  static func cursor(after image: GalleryImage) -> String {
+    let micros = Int64(image.createdAt.timeIntervalSince1970 * 1_000_000)
+    let raw = Data("v1:\(micros):\(image.id.rawValue)".utf8).base64EncodedString()
+    return raw.replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+  }
+
+  static func tensorID(fromCursor cursor: String) -> Int? {
+    var base64 = cursor.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
+    guard let data = Data(base64Encoded: base64), let text = String(data: data, encoding: .utf8) else { return nil }
+    let parts = text.split(separator: ":")
+    guard parts.count == 3, parts[0] == "v1", Int64(parts[1]) != nil else { return nil }
+    return Int(parts[2])
+  }
+
+  private func thumbnail(at index: Int, in project: DemoFixtures.Project, size: ThumbnailSize) -> DemoResponse {
+    let image = DemoFixtures.image(at: index, in: project)
+    let shortSide = size == .small ? 384.0 : 1024.0
+    let rendered = Self.render(image, index: index, shortSide: shortSide)
+    let data = rendered.jpegData(compressionQuality: size == .small ? 0.5 : 0.75) ?? Data()
+    return DemoResponse(
+      status: 200,
+      headers: [
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "ETag": "\"t-\(project.id)-\(image.id)-\(size.rawValue)\"",
+      ],
+      body: data
+    )
+  }
+
+  private func original(at index: Int, in project: DemoFixtures.Project) -> DemoResponse {
+    if scenario == .busy {
+      var response = error(503, "busy", "Atelier is rendering other originals.")
+      response.headers["Retry-After"] = "2"
+      return response
+    }
+    let image = DemoFixtures.image(at: index, in: project)
+    let data = Self.render(image, index: index, shortSide: 2048 / max(image.aspectRatio, 1 / image.aspectRatio)).pngData()
+    let name = "\(project.name) \(index)-\(image.seed).png"
+    let ascii = String(name.unicodeScalars.map { $0.isASCII ? Character($0) : "_" })
+    let encoded = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ascii
+    var headers = [
+      "Content-Type": "image/png",
+      "Content-Disposition": "attachment; filename=\"\(ascii)\"; filename*=UTF-8''\(encoded)",
+    ]
+    if image.isVideo { headers["X-Atelier-Poster"] = "1" }
+    return DemoResponse(status: 200, headers: headers, body: data ?? Data())
+  }
+
+  private func json(_ value: some Encodable) -> DemoResponse {
+    let body = (try? GalleryJSON.encoder().encode(value)) ?? Data()
+    return DemoResponse(status: 200, headers: ["Content-Type": "application/json", "Cache-Control": "no-store"], body: body)
+  }
+
+  private func error(_ status: Int, _ code: String, _ message: String) -> DemoResponse {
+    let body = APIErrorBody(error: .init(code: code, message: message))
+    var response = json(body)
+    response.status = status
+    return response
+  }
+
+  private static func render(_ image: GalleryImage, index: Int, shortSide: Double) -> UIImage {
+    let aspect = image.aspectRatio
+    let size = aspect >= 1 ? CGSize(width: shortSide * aspect, height: shortSide) : CGSize(width: shortSide, height: shortSide / aspect)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    let hue = Double((index * 37) % 360) / 360
+    let top = UIColor(hue: hue, saturation: 0.55, brightness: 0.85, alpha: 1)
+    let bottom = UIColor(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1), saturation: 0.7, brightness: 0.45, alpha: 1)
+    return UIGraphicsImageRenderer(size: size, format: format).image { context in
+      let colors = [top.cgColor, bottom.cgColor] as CFArray
+      if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+        context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+      }
+      let label = "\(index + 1)" as NSString
+      let attributes: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: min(size.width, size.height) * 0.28, weight: .bold),
+        .foregroundColor: UIColor.white.withAlphaComponent(0.85),
+      ]
+      let textSize = label.size(withAttributes: attributes)
+      label.draw(
+        at: CGPoint(x: (size.width - textSize.width) / 2, y: (size.height - textSize.height) / 2),
+        withAttributes: attributes
+      )
+    }
+  }
+}
+#endif

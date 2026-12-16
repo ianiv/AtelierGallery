@@ -1,0 +1,57 @@
+#if DEBUG
+import Foundation
+import Synchronization
+
+/// Serves `DemoServer` for requests to the demo host; every other request passes through untouched.
+nonisolated final class DemoURLProtocol: URLProtocol, @unchecked Sendable {
+  private let work = Mutex<Task<Void, Never>?>(nil)
+
+  override static func canInit(with request: URLRequest) -> Bool {
+    request.url?.host()?.lowercased() == DemoFixtures.host
+  }
+
+  override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+    request
+  }
+
+  override func startLoading() {
+    let request = request
+    let server = DemoServer.shared
+    // URLProtocol is explicitly non-Sendable; this instance is only touched again through `client`, which is thread-safe.
+    nonisolated(unsafe) let loader = self
+    let task = Task {
+      try? await Task.sleep(for: server.effectiveLatency)
+      guard !Task.isCancelled else { return }
+      let result = Result { () throws(URLError) in try server.respond(to: request) }
+      loader.deliver(result, for: request)
+    }
+    work.withLock { $0 = task }
+  }
+
+  override func stopLoading() {
+    work.withLock {
+      $0?.cancel()
+      $0 = nil
+    }
+  }
+
+  private func deliver(_ result: Result<DemoResponse, URLError>, for request: URLRequest) {
+    switch result {
+    case .failure(let error):
+      client?.urlProtocol(self, didFailWithError: error)
+    case .success(let demo):
+      var headers = demo.headers
+      headers["Content-Length"] = String(demo.body.count)
+      guard let url = request.url,
+        let response = HTTPURLResponse(url: url, statusCode: demo.status, httpVersion: "HTTP/1.1", headerFields: headers)
+      else {
+        client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+        return
+      }
+      client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+      if !demo.body.isEmpty { client?.urlProtocol(self, didLoad: demo.body) }
+      client?.urlProtocolDidFinishLoading(self)
+    }
+  }
+}
+#endif

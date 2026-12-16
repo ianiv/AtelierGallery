@@ -1,0 +1,119 @@
+import Foundation
+import Synchronization
+
+@testable import AtelierGallery
+
+nonisolated struct StubResponse: Sendable {
+  var status: Int
+  var headers: [String: String] = [:]
+  var body = Data()
+
+  static func json(_ text: String, status: Int = 200, headers: [String: String] = [:]) -> StubResponse {
+    var headers = headers
+    headers["Content-Type"] = "application/json"
+    return StubResponse(status: status, headers: headers, body: Data(text.utf8))
+  }
+}
+
+/// Serves canned responses per host. Each test uses its own random host, so tests can run in parallel.
+nonisolated final class StubURLProtocol: URLProtocol, @unchecked Sendable {
+  typealias Handler = @Sendable (URLRequest) async throws -> StubResponse
+
+  private struct Registration {
+    var handler: Handler
+    var requests: [URLRequest] = []
+  }
+
+  private static let registry = Mutex<[String: Registration]>([:])
+  private let work = Mutex<Task<Void, Never>?>(nil)
+
+  static func register(host: String, handler: @escaping Handler) {
+    registry.withLock { $0[host] = Registration(handler: handler) }
+  }
+
+  static func unregister(host: String) {
+    _ = registry.withLock { $0.removeValue(forKey: host) }
+  }
+
+  static func requests(host: String) -> [URLRequest] {
+    registry.withLock { $0[host]?.requests ?? [] }
+  }
+
+  override static func canInit(with request: URLRequest) -> Bool {
+    guard let host = request.url?.host() else { return false }
+    return registry.withLock { $0[host] != nil }
+  }
+
+  override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+    request
+  }
+
+  override func startLoading() {
+    let request = request
+    guard let host = request.url?.host(),
+      let handler = Self.registry.withLock({ registry -> Handler? in
+        registry[host]?.requests.append(request)
+        return registry[host]?.handler
+      })
+    else {
+      client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+      return
+    }
+    // URLProtocol is explicitly non-Sendable; this instance is only touched again through `client`, which is thread-safe.
+    nonisolated(unsafe) let loader = self
+    let task = Task {
+      do {
+        let response = try await handler(request)
+        guard !Task.isCancelled else { return }
+        loader.deliver(response, for: request)
+      } catch {
+        guard !Task.isCancelled else { return }
+        loader.client?.urlProtocol(loader, didFailWithError: (error as? URLError) ?? URLError(.unknown))
+      }
+    }
+    work.withLock { $0 = task }
+  }
+
+  override func stopLoading() {
+    work.withLock {
+      $0?.cancel()
+      $0 = nil
+    }
+  }
+
+  private func deliver(_ stub: StubResponse, for request: URLRequest) {
+    var headers = stub.headers
+    headers["Content-Length"] = String(stub.body.count)
+    guard let url = request.url,
+      let response = HTTPURLResponse(url: url, statusCode: stub.status, httpVersion: "HTTP/1.1", headerFields: headers)
+    else { return }
+    if (300..<400).contains(stub.status), let location = stub.headers["Location"], let target = URL(string: location) {
+      client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
+    }
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    if !stub.body.isEmpty { client?.urlProtocol(self, didLoad: stub.body) }
+    client?.urlProtocolDidFinishLoading(self)
+  }
+}
+
+/// A stubbed gallery server on a unique host, with a client and session wired to it.
+nonisolated final class StubServer: Sendable {
+  let host = "\(UUID().uuidString.lowercased()).stub.invalid"
+  let session: URLSession
+  let token = "c3R1Yi10b2tlbg"
+
+  init(handler: @escaping StubURLProtocol.Handler) {
+    session = URLSession(configuration: GallerySession.makeConfiguration(protocolClasses: [StubURLProtocol.self]))
+    StubURLProtocol.register(host: host, handler: handler)
+  }
+
+  deinit {
+    StubURLProtocol.unregister(host: host)
+    session.invalidateAndCancel()
+  }
+
+  var baseURL: URL { URL(string: "https://\(host)/gallery/v1")! }
+  var endpoint: GalleryEndpoint { GalleryEndpoint(baseURL: baseURL, token: token) }
+  var client: GalleryClient { GalleryClient(endpoint: endpoint, session: session) }
+  var requests: [URLRequest] { StubURLProtocol.requests(host: host) }
+}
