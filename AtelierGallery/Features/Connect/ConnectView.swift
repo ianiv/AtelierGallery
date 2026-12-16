@@ -120,7 +120,11 @@ struct ConnectView: View {
           .accessibilityIdentifier("connect.host")
         Divider()
           .padding(.leading, 14)
-        SecureField("Gallery token", text: $model.token)
+        // Not a SecureField: iOS would offer to save the token as a password, and a secure field shows nothing to
+        // correct once the Mac has rejected a token.
+        TextField("Gallery token", text: $model.token)
+          .font(.body.monospaced())
+          .privacySensitive()
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .submitLabel(.go)
