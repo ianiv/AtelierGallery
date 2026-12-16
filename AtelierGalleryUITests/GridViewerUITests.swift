@@ -117,6 +117,7 @@ final class GridViewerUITests: XCTestCase {
     app.descendants(matching: .any)["viewer.metadata"].swipeDown(velocity: .fast)
     sleep(1)
     XCTAssertFalse(app.descendants(matching: .any)["viewer.metadata"].exists)
+    XCTAssertTrue(app.descendants(matching: .any)["viewer.page.12996"].exists, "Closing the inspector left the viewer")
 
     for _ in 0..<30 {
       app.swipeLeft()

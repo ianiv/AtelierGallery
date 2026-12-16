@@ -37,7 +37,6 @@ struct ViewerView: View {
           }
         }
         .presentationDetents([.medium, .large])
-        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .inspectorColumnWidth(min: 280, ideal: 340, max: 420)
       }
       .navigationTransition(.zoom(sourceID: model.currentID ?? model.start, in: zoomNamespace))
