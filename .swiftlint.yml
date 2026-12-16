@@ -1,0 +1,47 @@
+included:
+  - AtelierGallery
+  - AtelierGalleryTests
+
+analyzer_rules:
+  - unused_import
+
+disabled_rules:
+  # SwiftUI idiom: Section { } header: { }, alert(...) { } message: { }
+  - multiple_closures_with_trailing_closure
+
+opt_in_rules:
+  - indentation_width
+  - empty_count
+  - first_where
+  - contains_over_filter_count
+  - sorted_first_last
+  - closure_spacing
+  - vertical_whitespace_closing_braces
+
+indentation_width:
+  indentation_width: 2
+  include_comments: false
+  include_multiline_strings: false
+
+line_length:
+  warning: 140
+  error: 200
+  ignores_comments: true
+
+identifier_name:
+  excluded: [id, x, y, i, n]
+
+type_body_length:
+  warning: 300
+file_length:
+  warning: 500
+function_body_length:
+  warning: 60
+cyclomatic_complexity:
+  warning: 12
+large_tuple:
+  warning: 4
+
+# Matches swift-format, which adds trailing commas to multi-line collections.
+trailing_comma:
+  mandatory_comma: true
