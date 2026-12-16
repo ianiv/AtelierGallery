@@ -3,8 +3,10 @@ import zlib
 
 /// Removes metadata from a PNG by dropping chunks, without decoding or re-encoding the image.
 ///
-/// Critical chunks and the ancillary chunks that change how pixels look are copied byte for byte; every other chunk,
-/// such as text (prompts, XMP), EXIF and timestamps, is dropped. Each chunk's CRC is checked as it is copied.
+/// The standard critical chunks and the ancillary chunks that change how pixels look are copied byte for byte; every
+/// other ancillary chunk, such as text (prompts, XMP), EXIF and timestamps, is dropped. A critical chunk this filter
+/// doesn't know, such as Apple's CgBI, fails the strip: dropping it or keeping it could leave an unreadable image.
+/// Each chunk's CRC is checked as it is copied.
 nonisolated enum PNGMetadataFilter {
   enum Failure: Error, Equatable {
     case notPNG
@@ -12,7 +14,12 @@ nonisolated enum PNGMetadataFilter {
     case badCRC(String)
     case missingHeader
     case missingEnd
+    /// A chunk type made of something other than ASCII letters.
+    case badChunkType
+    case unknownCriticalChunk(String)
   }
+
+  static let criticalTypes: Set<String> = ["IHDR", "PLTE", "IDAT", "IEND"]
 
   /// Ancillary chunks about colour, transparency and rendering, kept because dropping them changes how an image looks.
   static let keptAncillaryTypes: Set<String> = [
@@ -27,7 +34,9 @@ nonisolated enum PNGMetadataFilter {
     /// Critical chunks have an uppercase first letter; a decoder must understand them to show the image.
     var isCritical: Bool { type.first?.isUppercase == true }
 
-    var isKept: Bool { isCritical || PNGMetadataFilter.keptAncillaryTypes.contains(type) }
+    var isKept: Bool {
+      PNGMetadataFilter.criticalTypes.contains(type) || PNGMetadataFilter.keptAncillaryTypes.contains(type)
+    }
   }
 
   /// `png` without its metadata chunks. Anything after IEND is dropped too.
@@ -35,6 +44,9 @@ nonisolated enum PNGMetadataFilter {
     let chunks = try chunks(of: png)
     var output = Data(capacity: png.count)
     output.append(OriginalCache.pngSignature)
+    if let unknown = chunks.first(where: { $0.isCritical && !criticalTypes.contains($0.type) }) {
+      throw .unknownCriticalChunk(unknown.type)
+    }
     for chunk in chunks where chunk.isKept {
       output.append(png[(png.startIndex + chunk.range.lowerBound)..<(png.startIndex + chunk.range.upperBound)])
     }
@@ -56,7 +68,7 @@ nonisolated enum PNGMetadataFilter {
       let typeBytes = png[(bytes + offset + 4)..<(bytes + dataStart)]
       guard typeBytes.allSatisfy({ (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) }),
         let type = String(bytes: typeBytes, encoding: .ascii)
-      else { throw .truncated }
+      else { throw .badChunkType }
       let end = dataStart + length + 4
       let expected = readUInt32(png, at: bytes + dataStart + length)
       guard crc(of: png, in: (offset + 4)..<(dataStart + length)) == expected else { throw .badCRC(type) }

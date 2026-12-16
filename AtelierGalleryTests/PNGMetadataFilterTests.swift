@@ -111,6 +111,24 @@ struct PNGMetadataFilterTests {
     #expect(throws: PNGMetadataFilter.Failure.missingEnd) { try PNGMetadataFilter.strip(png.prefix(end.range.lowerBound)) }
   }
 
+  @Test func rejectsAnUnknownCriticalChunk() throws {
+    let png = try Self.metadataPNG()
+    let header = try #require(try PNGMetadataFilter.chunks(of: png).first { $0.type == "IHDR" })
+    var withCgBI = Data(png.prefix(header.range.upperBound))
+    withCgBI.append(PNGMetadataFilter.encodeChunk("CgBI", Data([0x50, 0x00, 0x20, 0x06])))
+    withCgBI.append(png.dropFirst(header.range.upperBound))
+    #expect(throws: PNGMetadataFilter.Failure.unknownCriticalChunk("CgBI")) { try PNGMetadataFilter.strip(withCgBI) }
+  }
+
+  @Test func rejectsAChunkTypeThatIsNotLetters() throws {
+    let png = try Self.metadataPNG()
+    let header = try #require(try PNGMetadataFilter.chunks(of: png).first { $0.type == "IHDR" })
+    var bad = Data(png.prefix(header.range.upperBound))
+    bad.append(PNGMetadataFilter.encodeChunk("ab1d", Data()))
+    bad.append(png.dropFirst(header.range.upperBound))
+    #expect(throws: PNGMetadataFilter.Failure.badChunkType) { try PNGMetadataFilter.strip(bad) }
+  }
+
   @Test func rejectsAPNGThatDoesNotStartWithAHeader() {
     let png = OriginalCache.pngSignature + PNGMetadataFilter.encodeChunk("IEND", Data())
     #expect(throws: PNGMetadataFilter.Failure.missingHeader) { try PNGMetadataFilter.strip(png) }

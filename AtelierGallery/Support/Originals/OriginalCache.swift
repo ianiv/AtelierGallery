@@ -87,6 +87,11 @@ nonisolated struct OriginalCache: Sendable {
     let stripped: Data
     do {
       stripped = try PNGMetadataFilter.strip(try Data(contentsOf: file.url, options: .alwaysMapped))
+    } catch PNGMetadataFilter.Failure.unknownCriticalChunk(let type) {
+      throw GalleryError.invalidResponse(
+        "The original has a \(type) chunk this app doesn't know, so its metadata couldn't be removed safely. "
+          + "Touch and hold Share to share it with its metadata."
+      )
     } catch is PNGMetadataFilter.Failure {
       throw GalleryError.invalidResponse("The original isn't a valid PNG, so its metadata couldn't be removed.")
     } catch {
