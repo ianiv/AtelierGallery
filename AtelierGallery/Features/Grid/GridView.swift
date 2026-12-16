@@ -75,15 +75,10 @@ struct GridView: View {
                 image: image,
                 pipeline: context.thumbnails,
                 key: context.thumbnailKey(image.id, in: model.project, size: spec.size),
-                maxPixel: spec.maxPixel,
-                isCompact: layout.cellSide < ThumbnailCell.compactSide
+                maxPixel: spec.maxPixel
               )
             }
             .buttonStyle(.plain)
-            .matchedTransitionSource(id: image.id, in: zoomNamespace)
-            .contextMenu {
-              if canRate { ratingPicker(for: image) }
-            }
             .accessibilityActions {
               if canRate {
                 ForEach(0...5, id: \.self) { rating in
@@ -94,6 +89,13 @@ struct GridView: View {
               }
             }
             .accessibilityIdentifier("grid.cell.\(image.id.rawValue)")
+            .overlay {
+              ThumbnailBadges(image: image, isCompact: layout.cellSide < ThumbnailCell.compactSide)
+            }
+            .matchedTransitionSource(id: image.id, in: zoomNamespace)
+            .contextMenu {
+              if canRate { ratingPicker(for: image) }
+            }
           }
         }
         .scrollTargetLayout()

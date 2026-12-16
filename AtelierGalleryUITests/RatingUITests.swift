@@ -97,12 +97,20 @@ final class RatingUITests: XCTestCase {
     save("viewer-video-stars-\(Int(app.frame.width))pt")
   }
 
+  /// Demo video 12984 has four stars.
   @MainActor func testSixColumnsKeepTheBadgesApart() throws {
-    let app = launch(["-AGRoute", "project:\(Self.project)", "-AGColumns", "6"])
-    let video = app.buttons["grid.cell.12984"]
-    XCTAssertTrue(video.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.buttons["grid.cell.12996"].exists)
-    sleep(2)
+    let app = launch(["-AGRoute", "project:\(Self.project)", "-AGColumns", "6", "-AGGridBadgeElements", "YES"])
+    let cell = app.buttons["grid.cell.12984"]
+    let rating = element(app, "grid.ratingBadge.12984").firstMatch
+    let video = element(app, "grid.videoBadge.12984").firstMatch
+    XCTAssertTrue(cell.waitForExistence(timeout: 10))
+    XCTAssertTrue(rating.waitForExistence(timeout: 5))
+    XCTAssertTrue(video.waitForExistence(timeout: 5))
+    XCTAssertFalse(rating.frame.isEmpty)
+    XCTAssertFalse(video.frame.isEmpty)
+    XCTAssertFalse(rating.frame.intersects(video.frame), "\(rating.frame) overlaps \(video.frame)")
+    XCTAssertTrue(cell.frame.contains(rating.frame))
+    XCTAssertTrue(cell.frame.contains(video.frame))
     save("grid-badges-6-columns-\(Int(app.frame.width))pt")
   }
 

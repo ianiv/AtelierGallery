@@ -38,6 +38,8 @@ nonisolated struct LaunchOptions: Sendable {
   let originalSeconds: Double?
   /// How long the demo server takes to render and send an original.
   let originalTime: Duration
+  /// Makes the grid's rating and video badges accessibility elements, so UI tests can measure them.
+  let exposesGridBadges: Bool
 
   init(defaults: UserDefaults) {
     isDemo = defaults.bool(forKey: "AGDemo")
@@ -51,6 +53,7 @@ nonisolated struct LaunchOptions: Sendable {
     let originalTimeSeconds =
       defaults.object(forKey: "AGDemoOriginalTime") == nil ? 2 : defaults.double(forKey: "AGDemoOriginalTime")
     originalTime = .milliseconds(Int(max(originalTimeSeconds, 0) * 1000))
+    exposesGridBadges = defaults.bool(forKey: "AGGridBadgeElements")
     originalSeconds = defaults.object(forKey: "AGDemoOriginalSeconds") == nil ? nil : defaults.double(forKey: "AGDemoOriginalSeconds")
   }
 

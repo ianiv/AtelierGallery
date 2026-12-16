@@ -6,8 +6,6 @@ struct ThumbnailCell: View {
   let pipeline: ThumbnailPipeline
   let key: ThumbnailKey
   let maxPixel: Int
-  /// Leaves out the video's duration, so the rating and video badges fit side by side.
-  var isCompact = false
 
   /// Cells narrower than this are compact.
   static let compactSide: CGFloat = 70
@@ -18,18 +16,6 @@ struct ThumbnailCell: View {
       .overlay {
         ThumbnailImage(pipeline: pipeline, key: key, maxPixel: maxPixel)
       }
-      .overlay(alignment: .bottomLeading) {
-        if image.rating > 0 {
-          RatingBadge(rating: image.rating)
-            .padding(4)
-        }
-      }
-      .overlay(alignment: .bottomTrailing) {
-        if image.isVideo {
-          VideoBadge(duration: isCompact ? nil : image.video?.durationSeconds)
-            .padding(4)
-        }
-      }
       .clipped()
       .contentShape(.rect)
       .accessibilityElement(children: .ignore)
@@ -37,6 +23,42 @@ struct ThumbnailCell: View {
       .accessibilityHint(image.prompt)
       .accessibilityAddTraits(.isButton)
   }
+}
+
+/// A grid cell's rating and video badges, laid over the cell's link so UI tests can find them. The cell's label
+/// already reads them out, so VoiceOver skips them.
+struct ThumbnailBadges: View {
+  let image: GalleryImage
+  /// Leaves out the video's duration, so the rating and video badges fit side by side.
+  var isCompact = false
+
+  var body: some View {
+    Color.clear
+      .overlay(alignment: .bottomLeading) {
+        if image.rating > 0 {
+          RatingBadge(rating: image.rating)
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("grid.ratingBadge.\(image.id.rawValue)")
+            .padding(4)
+        }
+      }
+      .overlay(alignment: .bottomTrailing) {
+        if image.isVideo {
+          VideoBadge(duration: isCompact ? nil : image.video?.durationSeconds)
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("grid.videoBadge.\(image.id.rawValue)")
+            .padding(4)
+        }
+      }
+      .allowsHitTesting(false)
+      .accessibilityHidden(!Self.areBadgesAccessible)
+  }
+
+  #if DEBUG
+  private static let areBadgesAccessible = LaunchOptions.current.exposesGridBadges
+  #else
+  private static let areBadgesAccessible = false
+  #endif
 }
 
 struct VideoBadge: View {
