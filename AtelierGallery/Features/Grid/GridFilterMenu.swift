@@ -8,7 +8,7 @@ struct GridFilterMenu: View {
 
   var body: some View {
     Menu {
-      Section("Show") {
+      Section {
         kindToggle("Images and Videos", .all)
         kindToggle("Images", .images)
         kindToggle("Videos", .videos)
@@ -35,7 +35,6 @@ struct GridFilterMenu: View {
     .accessibilityIdentifier("grid.filter")
   }
 
-  /// A row of the Show section. Toggles rather than an inline picker, because the menu leaves out a picker's title.
   private func kindToggle(_ title: String, _ kind: GalleryFilter.Kind) -> some View {
     Toggle(title, isOn: Binding(get: { filter.kind == kind }, set: { if $0 { filter.kind = kind } }))
   }
