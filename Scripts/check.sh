@@ -34,9 +34,14 @@ pick_device() {
     | "\(.udid)\t\(.name)"' <<<"$devices_json" | head -n 1
 }
 device=""
+if [[ -n "${CHECK_SIMULATOR_UDID:-}" ]]; then
+  # A dedicated simulator, so the gate doesn't share one that is in use elsewhere.
+  device=$(jq -r --arg prefix "$RUNTIME_PREFIX" --arg udid "$CHECK_SIMULATOR_UDID" '
+    .devices[$prefix][]? | select(.isAvailable and .udid == $udid) | "\(.udid)\t\(.name)"' <<<"$devices_json")
+fi
 for name in "${PREFERRED_DEVICES[@]}" ""; do
-  device=$(pick_device "$name")
   [[ -n "$device" ]] && break
+  device=$(pick_device "$name")
 done
 if [[ -z "$device" ]]; then
   echo "error: no available iPhone simulator on the iOS 27.2 runtime" >&2
