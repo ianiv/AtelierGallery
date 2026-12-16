@@ -14,6 +14,11 @@ nonisolated struct GalleryFilter: Hashable, Sendable {
 
   var isActive: Bool { filtersRatings || kind != .all }
 
+  /// The same filter with every rating selected written as none, so equal filters compare equal.
+  var normalized: GalleryFilter {
+    GalleryFilter(ratings: filtersRatings ? ratings : [], kind: kind)
+  }
+
   private var filtersRatings: Bool { !ratings.isEmpty && !ratings.isSuperset(of: 0...5) }
 
   func matches(_ image: GalleryImage) -> Bool {

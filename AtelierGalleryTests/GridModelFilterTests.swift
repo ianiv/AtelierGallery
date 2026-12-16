@@ -217,6 +217,17 @@ struct GridModelFilterTests {
     #expect(model.images.count == 200)
   }
 
+  @Test func selectingEveryRatingChangesNothing() async {
+    let prefetches = PrefetchLog()
+    let project = FakeProject(count: 300)
+    let model = model(project, prefetches: prefetches)
+    await model.loadFirstPage()
+    model.apply(GalleryFilter(ratings: Set(0...5)))
+    model.apply(GalleryFilter())
+    #expect(prefetches.cancels == 0)
+    #expect(project.cursors == [nil])
+  }
+
   @Test func aFilterChangeDuringARefreshRefreshesAgain() async {
     let project = FakeProject(count: 300, holdsRequests: true)
     let model = model(project)
@@ -228,6 +239,7 @@ struct GridModelFilterTests {
     let refresh = Task { await model.refresh() }
     await project.waitUntilHolding()
     model.apply(GalleryFilter(kind: .images))
+    #expect(model.isLoadingPage)
     await project.waitUntilHolding(2)
     project.release()
     await refresh.value

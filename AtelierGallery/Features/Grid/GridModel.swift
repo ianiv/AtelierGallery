@@ -174,10 +174,10 @@ final class GridModel {
 
   /// Shows only the images `filter` lets through, loading the whole project if it is on.
   func apply(_ filter: GalleryFilter) {
-    guard filter != self.filter else { return }
+    guard filter.normalized != self.filter.normalized else { return }
     self.filter = filter
     invalidateLoads()
-    if loadState == .loading { loadState = hasLoadedFirstPage ? .loaded : .idle }
+    if loadState == .loading, !isRefreshing { loadState = hasLoadedFirstPage ? .loaded : .idle }
     images = []
     indices = [:]
     include(allImages)

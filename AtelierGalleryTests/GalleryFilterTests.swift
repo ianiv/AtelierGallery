@@ -33,6 +33,8 @@ struct GalleryFilterTests {
     let videos = GalleryFilter(ratings: Set(0...5), kind: .videos)
     #expect(videos.summary == "Videos")
     #expect(GalleryFilter(ratings: Set(1...5)).isActive)
+    #expect(filter.normalized == GalleryFilter())
+    #expect(GalleryFilter(ratings: [4]).normalized == GalleryFilter(ratings: [4]))
   }
 
   @Test func unratedIsARatingOfItsOwn() {
