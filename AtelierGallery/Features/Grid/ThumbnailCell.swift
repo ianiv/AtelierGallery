@@ -13,6 +13,12 @@ struct ThumbnailCell: View {
       .overlay {
         ThumbnailImage(pipeline: pipeline, key: key, maxPixel: maxPixel)
       }
+      .overlay(alignment: .bottomLeading) {
+        if image.rating > 0 {
+          RatingBadge(rating: image.rating)
+            .padding(4)
+        }
+      }
       .overlay(alignment: .bottomTrailing) {
         if image.isVideo {
           VideoBadge(duration: image.video?.durationSeconds)

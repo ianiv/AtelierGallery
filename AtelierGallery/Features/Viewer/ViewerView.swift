@@ -46,6 +46,11 @@ struct ViewerView: View {
             StatusBanner(error: pageError, isRetrying: model.grid.isLoadingPage) { model.grid.retry() }
               .transition(.move(edge: .bottom).combined(with: .opacity))
           }
+          if canRate, let failure = model.grid.ratings.failure {
+            StatusBanner(ratingFailure: failure) { model.grid.ratings.retry() }
+              .accessibilityIdentifier("rating.error")
+              .transition(.move(edge: .bottom).combined(with: .opacity))
+          }
           if let current = model.current, let error = currentDownload?.error, share.isIdle {
             StatusBanner(error: error) {
               originalRequest = OriginalKey(project: model.grid.project, image: current.id)
@@ -60,7 +65,14 @@ struct ViewerView: View {
         }
         .animation(.smooth, value: model.pageError)
         .animation(.smooth, value: currentDownload?.error)
+        .animation(.smooth, value: model.grid.ratings.failure)
       }
+      .background {
+        RatingShortcuts(isEnabled: canRate && model.current != nil && share.isIdle && !model.isShowingInfo) { rating in
+          if let current = model.currentID { model.grid.ratings.set(rating, for: current) }
+        }
+      }
+      .sensoryFeedback(.error, trigger: model.grid.ratings.failureCount)
       .sheet(
         isPresented: Binding(get: { share.isShowingModal }, set: { _ in }),
         onDismiss: { share.modalDidDismiss() },
@@ -155,38 +167,55 @@ struct ViewerView: View {
     .accessibilityIdentifier("viewer.pager")
   }
 
+  /// Share, the stars and Info in one row. With the stars there, a video's label sits in a smaller capsule above.
   private var controls: some View {
     GlassEffectContainer(spacing: 16) {
-      HStack(spacing: 16) {
-        if let current = model.current {
-          ShareControl(image: current, project: model.grid.project, share: share)
-            .id(current.id)
+      VStack(spacing: 10) {
+        if canRate, let current = model.current, current.isVideo {
+          videoInfo(current, compact: true)
         }
-        Spacer(minLength: 0)
-        if let current = model.current, current.isVideo {
-          Label(videoLabel(current), systemImage: "video")
-            .labelStyle(.titleAndIcon)
-            .font(.footnote.weight(.medium))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .glassEffect(.regular, in: .capsule)
-            .accessibilityLabel(videoAccessibilityLabel(current))
-            .accessibilityIdentifier("viewer.videoInfo")
+        HStack(spacing: 16) {
+          if let current = model.current {
+            ShareControl(image: current, project: model.grid.project, share: share)
+              .id(current.id)
+          }
+          Spacer(minLength: 0)
+          if let current = model.current {
+            if canRate {
+              StarRatingControl(rating: current.rating) { model.grid.ratings.set($0, for: current.id) }
+                .id(current.id)
+            } else if current.isVideo {
+              videoInfo(current, compact: false)
+            }
+          }
+          Spacer(minLength: 0)
+          Button("Info", systemImage: model.isShowingInfo ? "info.circle.fill" : "info.circle") {
+            model.isShowingInfo.toggle()
+          }
+          .accessibilityIdentifier("viewer.info")
         }
-        Spacer(minLength: 0)
-        Button("Info", systemImage: model.isShowingInfo ? "info.circle.fill" : "info.circle") {
-          model.isShowingInfo.toggle()
-        }
-        .accessibilityIdentifier("viewer.info")
+        .labelStyle(.iconOnly)
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .buttonBorderShape(.circle)
       }
-      .labelStyle(.iconOnly)
-      .buttonStyle(.glass)
-      .controlSize(.large)
-      .buttonBorderShape(.circle)
     }
     .padding(.horizontal, 20)
     .padding(.bottom, 8)
   }
+
+  private func videoInfo(_ image: GalleryImage, compact: Bool) -> some View {
+    Label(videoLabel(image), systemImage: "video")
+      .labelStyle(.titleAndIcon)
+      .font(compact ? .caption.weight(.medium) : .footnote.weight(.medium))
+      .padding(.horizontal, compact ? 10 : 14)
+      .padding(.vertical, compact ? 6 : 10)
+      .glassEffect(.regular, in: .capsule)
+      .accessibilityLabel(videoAccessibilityLabel(image))
+      .accessibilityIdentifier("viewer.videoInfo")
+  }
+
+  private var canRate: Bool { app.serverInfo?.supportsRating == true }
 
   private var currentDownload: OriginalDownload? {
     model.currentID.map { context.originals.downloads.download(for: $0, in: model.grid.project) }

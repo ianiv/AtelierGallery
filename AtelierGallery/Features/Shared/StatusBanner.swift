@@ -3,6 +3,8 @@ import SwiftUI
 /// A floating glass banner for a connection problem while content is still on screen.
 struct StatusBanner: View {
   let error: GalleryError
+  var title: String?
+  var message: String?
   var isRetrying = false
   let retry: () -> Void
 
@@ -13,9 +15,9 @@ struct StatusBanner: View {
         .foregroundStyle(.orange)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        Text(error.title)
+        Text(title ?? error.title)
           .font(.subheadline.weight(.semibold))
-        Text(error.recovery)
+        Text(message ?? error.recovery)
           .font(.caption)
           .foregroundStyle(.secondary)
           .lineLimit(3)
@@ -37,6 +39,18 @@ struct StatusBanner: View {
     .padding(.bottom, 8)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("banner.status")
+  }
+}
+
+extension StatusBanner {
+  /// A rating the Mac didn't save. The image is back at its previous rating; Retry sends the new one again.
+  init(ratingFailure failure: RatingEditor.Failure, retry: @escaping () -> Void) {
+    self.init(
+      error: failure.error,
+      title: "Rating Not Saved",
+      message: "\(failure.error.title). \(failure.error.recovery)",
+      retry: retry
+    )
   }
 }
 

@@ -23,9 +23,15 @@ struct GridView: View {
         if let bannerError {
           StatusBanner(error: bannerError, isRetrying: model.isLoadingPage) { model.retry() }
             .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if let failure = model.ratings.failure {
+          StatusBanner(ratingFailure: failure) { model.ratings.retry() }
+            .accessibilityIdentifier("rating.error")
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
       }
       .animation(.smooth, value: bannerError)
+      .animation(.smooth, value: model.ratings.failure)
+      .sensoryFeedback(.error, trigger: model.ratings.failureCount)
       .task { await model.loadFirstPage() }
       .onDisappear { model.stopPrefetching() }
       .onChange(of: layout.thumbnailSpec(scale: displayScale), initial: true) { _, spec in
@@ -74,6 +80,18 @@ struct GridView: View {
             }
             .buttonStyle(.plain)
             .matchedTransitionSource(id: image.id, in: zoomNamespace)
+            .contextMenu {
+              if canRate { ratingPicker(for: image) }
+            }
+            .accessibilityActions {
+              if canRate {
+                ForEach(0...5, id: \.self) { rating in
+                  Button(rating == 0 ? "Clear Rating" : "Rate \(RatingText.spoken(rating))") {
+                    model.ratings.set(rating, for: image.id)
+                  }
+                }
+              }
+            }
             .accessibilityIdentifier("grid.cell.\(image.id.rawValue)")
           }
         }
@@ -89,6 +107,23 @@ struct GridView: View {
     .simultaneousGesture(pinch)
     .refreshable { await model.refresh() }
     .accessibilityIdentifier("grid.scroll")
+  }
+
+  private var canRate: Bool { app.serverInfo?.supportsRating == true }
+
+  private func ratingPicker(for image: GalleryImage) -> some View {
+    Picker(
+      "Rating",
+      selection: Binding(get: { image.rating }, set: { model.ratings.set($0, for: image.id) })
+    ) {
+      ForEach(0...5, id: \.self) { rating in
+        Text(RatingText.stars(rating))
+          .accessibilityLabel(RatingText.spoken(rating))
+          .tag(rating)
+      }
+    }
+    .pickerStyle(.inline)
+    .accessibilityIdentifier("grid.ratingPicker")
   }
 
   @ViewBuilder
