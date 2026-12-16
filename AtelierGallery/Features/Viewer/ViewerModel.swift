@@ -17,6 +17,8 @@ final class ViewerModel {
   var isShowingInfo = false
   private(set) var isZoomed = false
   private(set) var startState: StartState
+  /// Bumped by `retryStart()`; the view runs `resolveStart()` once per value.
+  private(set) var startAttempt = 0
 
   init(grid: GridModel, start: ImageID) {
     self.grid = grid
@@ -28,6 +30,13 @@ final class ViewerModel {
 
   var current: GalleryImage? {
     currentID.flatMap(grid.image(withID:))
+  }
+
+  /// A failure to load more images once the viewer is showing some. A project that went away is left to the grid,
+  /// which returns to the project list.
+  var pageError: GalleryError? {
+    guard startState == .ready, !grid.isProjectGone else { return nil }
+    return grid.error
   }
 
   /// "12 of 3,000", using the Mac's total rather than how many images have loaded so far.
@@ -48,6 +57,13 @@ final class ViewerModel {
     } else if !Task.isCancelled {
       startState = .missing(grid.error)
     }
+  }
+
+  func retryStart() {
+    guard case .missing = startState else { return }
+    grid.retry()
+    startState = .resolving
+    startAttempt += 1
   }
 
   func currentChanged() {

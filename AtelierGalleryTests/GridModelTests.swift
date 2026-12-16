@@ -4,18 +4,31 @@ import Testing
 
 @testable import AtelierGallery
 
-/// Serves a project of `count` images in pages, recording each request's cursor.
+/// Serves a project of `count` images in pages, recording each request's cursor. With a `failure`, `failures`
+/// requests throw it once `successes` requests have succeeded.
 nonisolated final class FakeProject: Sendable {
+  private struct State {
+    var cursors: [String?] = []
+    var gate: CheckedContinuation<Void, Never>?
+    var holds = false
+    var successesLeft = 0
+    var failuresLeft = 0
+  }
+
   let count: Int
-  private let state = Mutex<(cursors: [String?], gate: CheckedContinuation<Void, Never>?, holds: Bool)>(([], nil, false))
+  private let state = Mutex(State())
   private let overlap: Int
   private let failure: (any Error)?
 
-  init(count: Int, overlap: Int = 0, failure: (any Error)? = nil, holdsRequests: Bool = false) {
+  init(count: Int, overlap: Int = 0, failure: (any Error)? = nil, successes: Int = 0, failures: Int = .max, holdsRequests: Bool = false) {
     self.count = count
     self.overlap = overlap
     self.failure = failure
-    state.withLock { $0.holds = holdsRequests }
+    state.withLock {
+      $0.holds = holdsRequests
+      $0.successesLeft = successes
+      $0.failuresLeft = failure == nil ? 0 : failures
+    }
   }
 
   var cursors: [String?] { state.withLock { $0.cursors } }
@@ -47,7 +60,16 @@ nonisolated final class FakeProject: Sendable {
     if holds {
       await withCheckedContinuation { continuation in state.withLock { $0.gate = continuation } }
     }
-    if let failure { throw failure }
+    let fails = state.withLock { state -> Bool in
+      if state.successesLeft > 0 {
+        state.successesLeft -= 1
+        return false
+      }
+      guard state.failuresLeft > 0 else { return false }
+      state.failuresLeft -= 1
+      return true
+    }
+    if fails, let failure { throw failure }
     let start = max((cursor.flatMap(Int.init) ?? 0) - overlap, 0)
     let end = min(start + limit, count)
     let images = (start..<end).map(Self.image)

@@ -23,10 +23,17 @@ struct ViewerView: View {
       .toolbarVisibility(model.isChromeHidden ? .hidden : .visible, for: .navigationBar)
       .persistentSystemOverlays(model.isChromeHidden ? .hidden : .automatic)
       .overlay(alignment: .bottom) {
-        if !model.isChromeHidden, model.current != nil {
-          controls
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+        VStack(spacing: 0) {
+          if let pageError = model.pageError {
+            StatusBanner(error: pageError, isRetrying: model.grid.isLoadingPage) { model.grid.retry() }
+              .transition(.move(edge: .bottom).combined(with: .opacity))
+          }
+          if !model.isChromeHidden, model.current != nil {
+            controls
+              .transition(.move(edge: .bottom).combined(with: .opacity))
+          }
         }
+        .animation(.smooth, value: model.pageError)
       }
       .inspector(isPresented: $model.isShowingInfo) {
         Group {
@@ -40,7 +47,7 @@ struct ViewerView: View {
         .inspectorColumnWidth(min: 280, ideal: 340, max: 420)
       }
       .navigationTransition(.zoom(sourceID: model.currentID ?? model.start, in: zoomNamespace))
-      .task { await model.resolveStart() }
+      .task(id: model.startAttempt) { await model.resolveStart() }
       .onChange(of: model.currentID) { model.currentChanged() }
       .onChange(of: model.isChromeHidden) { _, hidden in app.hidesStatusBar = hidden }
       .onDisappear { app.hidesStatusBar = false }
@@ -53,11 +60,17 @@ struct ViewerView: View {
       ProgressView()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     case .missing(let error):
-      ContentUnavailableView(
-        error?.title ?? "Image Not Found",
-        systemImage: error?.symbolName ?? "questionmark.square.dashed",
-        description: Text(error?.recovery ?? "It may have been deleted in Atelier.")
-      )
+      ContentUnavailableView {
+        Label(error?.title ?? "Image Not Found", systemImage: error?.symbolName ?? "questionmark.square.dashed")
+      } description: {
+        Text(error.map { "\($0.explanation)\n\n\($0.recovery)" } ?? "It may have been deleted in Atelier.")
+      } actions: {
+        if error != nil {
+          Button("Try Again") { model.retryStart() }
+            .buttonStyle(.glassProminent)
+            .accessibilityIdentifier("viewer.retry")
+        }
+      }
     case .ready:
       pager
     }

@@ -1,0 +1,52 @@
+import Testing
+
+@testable import AtelierGallery
+
+@MainActor
+struct ViewerModelTests {
+  private func grid(_ project: FakeProject) -> GridModel {
+    GridModel(project: ProjectID("TGlyYQ"), loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) })
+  }
+
+  @Test func aFailedStartCanBeRetried() async {
+    let project = FakeProject(count: 300, failure: GalleryError.unreachable(.timedOut), failures: 1)
+    let model = ViewerModel(grid: grid(project), start: FakeProject.image(250).id)
+    await model.resolveStart()
+    #expect(model.startState == .missing(.unreachable(.timedOut)))
+
+    model.retryStart()
+    #expect(model.startState == .resolving)
+    #expect(model.startAttempt == 1)
+    await model.resolveStart()
+    #expect(model.startState == .ready)
+    #expect(model.currentID == FakeProject.image(250).id)
+  }
+
+  @Test func aMissingImageIsNotRetried() async {
+    let model = ViewerModel(grid: grid(FakeProject(count: 10)), start: ImageID("missing"))
+    await model.resolveStart()
+    #expect(model.startState == .missing(nil))
+    model.retryStart()
+    #expect(model.startAttempt == 1)
+    await model.resolveStart()
+    #expect(model.startState == .missing(nil))
+  }
+
+  @Test func pageErrorsShowOnceTheViewerIsReady() async {
+    let project = FakeProject(count: 300, failure: GalleryError.unreachable(.timedOut), successes: 1)
+    let grid = grid(project)
+    await grid.loadNextPage()
+    await grid.loadNextPage()
+    #expect(grid.error == .unreachable(.timedOut))
+    let model = ViewerModel(grid: grid, start: FakeProject.image(0).id)
+    #expect(model.pageError == .unreachable(.timedOut))
+  }
+
+  @Test func aStartThatFailedShowsNoBanner() async {
+    let grid = grid(FakeProject(count: 10, failure: GalleryError.unreachable(.timedOut)))
+    await grid.loadFirstPage()
+    let model = ViewerModel(grid: grid, start: FakeProject.image(0).id)
+    #expect(grid.error == .unreachable(.timedOut))
+    #expect(model.pageError == nil)
+  }
+}
