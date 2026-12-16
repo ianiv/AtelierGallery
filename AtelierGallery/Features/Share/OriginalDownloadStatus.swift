@@ -6,8 +6,8 @@ struct OriginalDownloadStatus: View {
   let isPoster: Bool
 
   var body: some View {
-    TimelineView(.periodic(from: .now, by: 1)) { timeline in
-      let message = message(at: timeline.date)
+    RetryCountdownTimeline(download: download) { date in
+      let message = message(at: date)
       HStack(spacing: 10) {
         UpgradeProgressRing(progress: download.fraction, isBare: true)
         Text(message)
@@ -26,16 +26,47 @@ struct OriginalDownloadStatus: View {
   }
 
   private func message(at date: Date) -> String {
-    let subject = isPoster ? "poster frame" : "original"
-    switch download.state {
-    case .waitingToRetry(let attempt, _):
-      let remaining = (download.retryDate ?? date).timeIntervalSince(date)
-      let seconds = max(Int(remaining.rounded(.up)), 1)
-      return "Mac is busy. Trying again in \(seconds) s (\(attempt) of \(OriginalStore.maxRetries))"
-    case .downloading where download.fraction > 0:
-      return "Getting \(subject)… \(download.fraction.formatted(.percent.precision(.fractionLength(0))))"
-    default:
-      return "Mac is preparing the \(subject)…"
+    if let retry = Self.retryMessage(for: download, at: date) { return "Mac is busy. \(retry)" }
+    if download.state == .downloading, download.fraction > 0 {
+      return "Getting \(Self.subject(isPoster: isPoster))… \(Self.percent(download.fraction))"
+    }
+    return Self.preparingMessage(isPoster: isPoster)
+  }
+
+  /// "Trying again in N s (k of 3)" while the store waits out a busy Mac, counting down to `retryDate`.
+  static func retryMessage(for download: OriginalDownload, at date: Date) -> String? {
+    guard case .waitingToRetry(let attempt, _) = download.state else { return nil }
+    let remaining = (download.retryDate ?? date).timeIntervalSince(date)
+    let seconds = max(Int(remaining.rounded(.up)), 1)
+    return "Trying again in \(seconds) s (\(attempt) of \(OriginalStore.maxRetries))"
+  }
+
+  static func preparingMessage(isPoster: Bool) -> String {
+    "Mac is preparing the \(subject(isPoster: isPoster))…"
+  }
+
+  static func subject(isPoster: Bool) -> String {
+    isPoster ? "poster frame" : "original"
+  }
+
+  static func percent(_ fraction: Double) -> String {
+    fraction.formatted(.percent.precision(.fractionLength(0)))
+  }
+}
+
+/// Redraws `content` every second while `download` waits to retry, so its countdown stays current, and only when the
+/// download changes otherwise.
+struct RetryCountdownTimeline<Content: View>: View {
+  let download: OriginalDownload
+  @ViewBuilder let content: (Date) -> Content
+
+  var body: some View {
+    if case .waitingToRetry = download.state {
+      TimelineView(.periodic(from: .now, by: 1)) { timeline in
+        content(timeline.date)
+      }
+    } else {
+      content(.now)
     }
   }
 }

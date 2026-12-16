@@ -65,6 +65,7 @@ final class OriginalDownloads {
     let download = download(for: key)
     download.flight = flight
     download.fraction = 0
+    download.retryDate = nil
     download.state = .downloading
   }
 

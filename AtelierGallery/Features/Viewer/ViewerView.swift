@@ -157,6 +157,7 @@ struct ViewerView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .glassEffect(.regular, in: .capsule)
+            .accessibilityLabel(videoAccessibilityLabel(current))
             .accessibilityIdentifier("viewer.videoInfo")
         }
         Spacer(minLength: 0)
@@ -193,6 +194,12 @@ struct ViewerView: View {
   private func videoLabel(_ image: GalleryImage) -> String {
     guard let video = image.video else { return "Video · first frame" }
     return "Video \(VideoBadge.format(video.durationSeconds)) · first frame"
+  }
+
+  private func videoAccessibilityLabel(_ image: GalleryImage) -> String {
+    guard let video = image.video else { return "Video, first frame" }
+    let duration = Duration.seconds(max(video.durationSeconds, 0).rounded(.up)).formatted(.units(width: .wide))
+    return "Video, \(duration), first frame"
   }
 
   private func toggleChrome() {

@@ -38,6 +38,10 @@ if [[ -n "${CHECK_SIMULATOR_UDID:-}" ]]; then
   # A dedicated simulator, so the gate doesn't share one that is in use elsewhere.
   device=$(jq -r --arg prefix "$RUNTIME_PREFIX" --arg udid "$CHECK_SIMULATOR_UDID" '
     .devices[$prefix][]? | select(.isAvailable and .udid == $udid) | "\(.udid)\t\(.name)"' <<<"$devices_json")
+  if [[ -z "$device" ]]; then
+    echo "error: CHECK_SIMULATOR_UDID $CHECK_SIMULATOR_UDID is not an available iOS 27.2 simulator" >&2
+    exit 1
+  fi
 fi
 for name in "${PREFERRED_DEVICES[@]}" ""; do
   [[ -n "$device" ]] && break

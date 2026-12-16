@@ -46,7 +46,7 @@ nonisolated struct OriginalCache: Sendable {
   }
 
   /// Moves a finished download's staging folder into place, replacing any older copy of the same image. Refuses a
-  /// file that isn't a PNG, so a truncated or empty body is never served from the cache.
+  /// file that isn't a PNG, so an empty or non-PNG body is never served from the cache.
   func install(_ file: OriginalFile, stagedIn staging: URL, for key: OriginalKey) throws(GalleryError) -> OriginalFile {
     let staged = staging.appending(component: file.filename, directoryHint: .notDirectory)
     guard Self.isPNG(staged) else { throw .invalidResponse("The Mac didn't send a PNG.") }

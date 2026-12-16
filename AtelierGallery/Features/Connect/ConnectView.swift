@@ -10,6 +10,7 @@ struct ConnectView: View {
 
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var scenePhase
   @State private var model = ConnectModel()
   @State private var isScanning = false
   @FocusState private var focusedField: Field?
@@ -77,6 +78,12 @@ struct ConnectView: View {
     }
   }
 
+  /// The token is legible only while it is being edited, so neither the app switcher's snapshot nor a token filled
+  /// in from a scanned code shows it.
+  private var showsToken: Bool {
+    model.token.isEmpty || (scenePhase == .active && focusedField == .token)
+  }
+
   private var headerMessage: String {
     if mode == .repair, let server = app.connection.server {
       return "Pairing replaces \(server.name). Scan the code Atelier shows, or enter its address and token."
@@ -124,7 +131,19 @@ struct ConnectView: View {
         // correct once the Mac has rejected a token.
         TextField("Gallery token", text: $model.token)
           .font(.body.monospaced())
-          .privacySensitive()
+          .foregroundStyle(showsToken ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
+          .overlay(alignment: .leading) {
+            // A redacted field stops taking focus, so the redaction is a copy laid over the field's hidden text.
+            if !showsToken {
+              Text(model.token)
+                .font(.body.monospaced())
+                .lineLimit(1)
+                .privacySensitive()
+                .redacted(reason: .privacy)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+          }
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .submitLabel(.go)
