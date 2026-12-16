@@ -20,7 +20,8 @@ nonisolated struct GalleryImage: Codable, Hashable, Identifiable, Sendable {
   let negativePrompt: String
   let model: String
   let seed: Int
-  let rating: Int
+  /// 0 for unrated, otherwise 1...5 stars.
+  var rating: Int
   let isVideo: Bool
   let video: VideoInfo?
   let isDepthMap: Bool

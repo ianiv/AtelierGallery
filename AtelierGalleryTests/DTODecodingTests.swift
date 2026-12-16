@@ -15,6 +15,15 @@ struct DTODecodingTests {
     #expect(info.serverName == "Studio Mac")
     #expect(info.appVersion == "3.4.1")
     #expect(info.thumbnailSizes == ["small", "large"])
+    #expect(info.capabilities.isEmpty)
+    #expect(!info.supportsRating)
+  }
+
+  @Test func decodesCapabilities() throws {
+    let json = Fixtures.info.replacingOccurrences(of: #""thumbnail_sizes""#, with: #""capabilities":["rating","later"],"thumbnail_sizes""#)
+    let info = try decode(ServerInfo.self, json)
+    #expect(info.capabilities == ["rating", "later"])
+    #expect(info.supportsRating)
   }
 
   @Test func decodesProjectsWithNullAndMissingOptionals() throws {

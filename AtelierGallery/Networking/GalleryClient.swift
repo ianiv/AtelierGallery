@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 
-/// The gallery API, contract v1. Every method throws `GalleryError` or `CancellationError`.
+/// The gallery API, contract v1.1. Every method throws `GalleryError` or `CancellationError`.
 nonisolated final class GalleryClient: Sendable {
   let endpoint: GalleryEndpoint
   private let session: URLSession
@@ -41,6 +41,22 @@ nonisolated final class GalleryClient: Sendable {
 
   @concurrent func image(_ image: ImageID, in project: ProjectID) async throws -> GalleryImage {
     let request = makeRequest(["projects", project.rawValue, "images", image.rawValue])
+    return try decode(GalleryImage.self, from: try await data(for: request, notFoundMeansDisabled: false))
+  }
+
+  /// Sets an image's star rating, 1...5, or clears it with 0, and returns the image as the Mac now has it.
+  @concurrent func setRating(_ rating: Int, for image: ImageID, in project: ProjectID) async throws -> GalleryImage {
+    let body: Data
+    do {
+      body = try JSONEncoder().encode(RatingBody(rating: rating))
+    } catch {
+      throw GalleryError.invalidResponse("Couldn't encode the rating.")
+    }
+    let request = makeRequest(
+      ["projects", project.rawValue, "images", image.rawValue, "rating"],
+      method: "PUT",
+      body: body
+    )
     return try decode(GalleryImage.self, from: try await data(for: request, notFoundMeansDisabled: false))
   }
 
@@ -114,14 +130,21 @@ nonisolated final class GalleryClient: Sendable {
     _ path: [String],
     query: [URLQueryItem] = [],
     timeout: TimeInterval = GallerySession.requestTimeout,
-    accept: String = "application/json"
+    accept: String = "application/json",
+    method: String = "GET",
+    body: Data? = nil
   ) -> URLRequest {
     var url = endpoint.baseURL
     for component in path { url.append(component: component) }
     if !query.isEmpty { url.append(queryItems: query) }
     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+    request.httpMethod = method
     request.setValue("Bearer \(endpoint.token)", forHTTPHeaderField: "Authorization")
     request.setValue(accept, forHTTPHeaderField: "Accept")
+    if let body {
+      request.httpBody = body
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    }
     return request
   }
 
@@ -152,6 +175,10 @@ nonisolated final class GalleryClient: Sendable {
       throw GalleryError.invalidResponse("Couldn't read \(T.self).")
     }
   }
+}
+
+private nonisolated struct RatingBody: Encodable {
+  let rating: Int
 }
 
 /// The token is sent on every request, so a redirect must never be followed to another origin.

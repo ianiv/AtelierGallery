@@ -16,6 +16,10 @@ nonisolated enum DemoScenario: String, Sendable, CaseIterable {
   case slow
   /// Projects load, but every page of images times out.
   case pagesOffline = "pages-offline"
+  /// An older Atelier whose /info lists no capabilities, so ratings can't be changed.
+  case noRating = "no-rating"
+  /// Every rating change is refused as busy.
+  case ratingFails = "rating-fails"
 }
 
 /// A made-up Atelier library, served by `DemoServer` at `https://demo.atelier.invalid/gallery/v1`.

@@ -31,6 +31,7 @@ nonisolated struct DemoServer: Sendable {
   /// How long an original takes, split evenly between rendering it and sending it.
   let originalTime: Duration
   private let originalRequests = RequestCounter()
+  private let ratings = RatingOverrides()
 
   init(scenario: DemoScenario, latency: Duration, originalTime: Duration = .zero) {
     self.scenario = scenario
@@ -45,9 +46,7 @@ nonisolated struct DemoServer: Sendable {
     guard request.value(forHTTPHeaderField: "Authorization") == "Bearer \(DemoFixtures.token)", scenario != .unauthorized
     else { return DemoResponse(status: 401) }
     if scenario == .forbidden { return DemoResponse(status: 403) }
-    guard let url = request.url, request.httpMethod == nil || request.httpMethod == "GET" else {
-      return error(405, "method_not_allowed", "Only GET is supported.")
-    }
+    guard let url = request.url else { return error(404, "not_found", "Not found.") }
     if scenario == .galleryOff { return error(404, "not_found", "Not found.") }
     let basePath = DemoFixtures.baseURL.path()
     let path = url.path()
@@ -55,10 +54,22 @@ nonisolated struct DemoServer: Sendable {
     let parts = path.dropFirst(basePath.count).split(separator: "/").map(String.init)
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     if scenario == .pagesOffline, parts.count == 3, parts[2] == "images" { throw URLError(.timedOut) }
-    return route(parts, query: query)
+    let isRating = parts.count == 5 && parts[4] == "rating"
+    let method = request.httpMethod ?? "GET"
+    if isRating, method != "PUT" {
+      var response = error(405, "method_not_allowed", "Use PUT to set a rating.")
+      response.headers["Allow"] = "PUT"
+      return response
+    }
+    if !isRating, method != "GET", method != "HEAD" {
+      var response = error(405, "method_not_allowed", "Only GET and HEAD are supported.")
+      response.headers["Allow"] = "GET, HEAD"
+      return response
+    }
+    return route(parts, query: query, body: isRating ? Self.body(of: request) : nil)
   }
 
-  private func route(_ parts: [String], query: [URLQueryItem]) -> DemoResponse {
+  private func route(_ parts: [String], query: [URLQueryItem], body: Data?) -> DemoResponse {
     func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
     if parts == ["info"] { return info() }
     if parts == ["projects"] { return json(ProjectList(projects: DemoFixtures.projects.map(DemoFixtures.summary))) }
@@ -73,7 +84,9 @@ nonisolated struct DemoServer: Sendable {
     }
     switch parts.dropFirst(4).first {
     case nil where parts.count == 4:
-      return json(DemoFixtures.image(at: index, in: project))
+      return json(image(at: index, in: project))
+    case "rating" where parts.count == 5:
+      return setRating(at: index, in: project, body: body ?? Data())
     case "thumbnail" where parts.count == 5:
       let size = value("size").flatMap(ThumbnailSize.init(rawValue:)) ?? .large
       return thumbnail(at: index, in: project, size: size)
@@ -91,9 +104,49 @@ nonisolated struct DemoServer: Sendable {
         version: scenario == .oldAPI ? 2 : ServerInfo.supportedVersion,
         serverName: DemoFixtures.serverName,
         appVersion: DemoFixtures.appVersion,
-        thumbnailSizes: ThumbnailSize.allCases.map(\.rawValue)
+        thumbnailSizes: ThumbnailSize.allCases.map(\.rawValue),
+        capabilities: scenario == .noRating ? [] : [ServerInfo.ratingCapability]
       )
     )
+  }
+
+  /// A fixture image with any rating set through the demo since launch.
+  private func image(at index: Int, in project: DemoFixtures.Project) -> GalleryImage {
+    var image = DemoFixtures.image(at: index, in: project)
+    if let rating = ratings.rating(for: "\(project.id)/\(image.id)") { image.rating = rating }
+    return image
+  }
+
+  private func setRating(at index: Int, in project: DemoFixtures.Project, body: Data) -> DemoResponse {
+    if scenario == .ratingFails {
+      var response = error(503, "busy", "The project is still loading.")
+      response.headers["Retry-After"] = "1"
+      return response
+    }
+    guard body.count <= 256 else { return error(413, "payload_too_large", "The body is too large.") }
+    guard let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+      let number = object["rating"] as? NSNumber, !CFNumberIsFloatType(number),
+      CFGetTypeID(number) != CFBooleanGetTypeID(), (0...5).contains(number.intValue)
+    else { return error(400, "bad_request", "rating must be an integer from 0 to 5.") }
+    let id = DemoFixtures.imageID(at: index, in: project)
+    ratings.set(number.intValue, for: "\(project.id)/\(id)")
+    return json(image(at: index, in: project))
+  }
+
+  /// URLProtocol hands the body over as a stream; `httpBody` is nil by then.
+  private static func body(of request: URLRequest) -> Data {
+    if let body = request.httpBody { return body }
+    guard let stream = request.httpBodyStream else { return Data() }
+    stream.open()
+    defer { stream.close() }
+    var data = Data()
+    var buffer = [UInt8](repeating: 0, count: 1024)
+    while stream.hasBytesAvailable {
+      let count = stream.read(&buffer, maxLength: buffer.count)
+      guard count > 0 else { break }
+      data.append(buffer, count: count)
+    }
+    return data
   }
 
   private func page(in project: DemoFixtures.Project, cursor: String?, limit: String?) -> DemoResponse {
@@ -105,7 +158,7 @@ nonisolated struct DemoServer: Sendable {
       start = max(10_000 + project.imageCount - tensorID + 1, 0)
     }
     let end = min(start + limit, project.imageCount)
-    let images = start < end ? (start..<end).map { DemoFixtures.image(at: $0, in: project) } : []
+    let images = start < end ? (start..<end).map { image(at: $0, in: project) } : []
     let next = end < project.imageCount ? images.last.map(Self.cursor(after:)) : nil
     return json(ImagePage(images: images, nextCursor: next, total: project.imageCount))
   }
@@ -214,6 +267,19 @@ nonisolated struct DemoServer: Sendable {
         withAttributes: attributes
       )
     }
+  }
+}
+
+/// Ratings set through the demo server, by "project/image", shared by every copy of a `DemoServer`.
+private nonisolated final class RatingOverrides: Sendable {
+  private let ratings = Mutex<[String: Int]>([:])
+
+  func rating(for key: String) -> Int? {
+    ratings.withLock { $0[key] }
+  }
+
+  func set(_ rating: Int, for key: String) {
+    ratings.withLock { $0[key] = rating }
   }
 }
 

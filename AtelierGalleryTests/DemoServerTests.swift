@@ -116,6 +116,59 @@ struct DemoServerTests {
     await #expect(throws: GalleryError.unreachable(.timedOut)) { _ = try await harness.client.images(in: project.id) }
   }
 
+  @Test func aRatingPersistsInLaterResponses() async throws {
+    let harness = harness()
+    let project = try #require(try await harness.client.projects().first { $0.isCurrent })
+    let first = try #require(try await harness.client.images(in: project.id, limit: 3).images.first)
+    let target = first.rating == 5 ? 2 : 5
+    let saved = try await harness.client.setRating(target, for: first.id, in: project.id)
+    #expect(saved.rating == target)
+    #expect(try await harness.client.image(first.id, in: project.id).rating == target)
+    #expect(try await harness.client.images(in: project.id, limit: 3).images.first?.rating == target)
+    #expect(try await harness.client.setRating(0, for: first.id, in: project.id).rating == 0)
+  }
+
+  @Test func advertisesRatingUnlessTheScenarioIsAnOlderMac() async throws {
+    let current = harness()
+    let older = harness(.noRating)
+    #expect(try await current.client.info().supportsRating)
+    #expect(try await !older.client.info().supportsRating)
+  }
+
+  @Test func ratingFailsScenarioRefusesRatings() async throws {
+    let harness = harness(.ratingFails)
+    let project = try #require(try await harness.client.projects().first)
+    let cover = try #require(project.coverImageID)
+    await #expect(throws: GalleryError.busy(retryAfter: .seconds(1))) {
+      _ = try await harness.client.setRating(3, for: cover, in: project.id)
+    }
+  }
+
+  @Test func allowsOnlyPutOnRatingsAndOnlyGetElsewhere() throws {
+    let server = DemoServer(scenario: .normal, latency: .zero)
+    let project = DemoFixtures.projects[0]
+    let image = DemoFixtures.imageID(at: 0, in: project)
+    let imageURL = DemoFixtures.baseURL.appending(components: "projects", project.id.rawValue, "images", image.rawValue)
+    func request(_ url: URL, _ method: String, body: String? = nil) -> URLRequest {
+      var request = URLRequest(url: url)
+      request.httpMethod = method
+      request.httpBody = body.map { Data($0.utf8) }
+      request.setValue("Bearer \(DemoFixtures.token)", forHTTPHeaderField: "Authorization")
+      return request
+    }
+    let rating = imageURL.appending(component: "rating")
+    let get = try server.respond(to: request(rating, "GET"))
+    #expect(get.status == 405)
+    #expect(get.headers["Allow"] == "PUT")
+    let put = try server.respond(to: request(imageURL, "PUT", body: #"{"rating":3}"#))
+    #expect(put.status == 405)
+    #expect(put.headers["Allow"] == "GET, HEAD")
+    #expect(try server.respond(to: request(rating, "PUT", body: #"{"rating":2.5}"#)).status == 400)
+    #expect(try server.respond(to: request(rating, "PUT", body: #"{"rating":6}"#)).status == 400)
+    #expect(try server.respond(to: request(rating, "PUT", body: #"{"rating":true}"#)).status == 400)
+    #expect(try server.respond(to: request(rating, "PUT", body: #"{"rating":3}"#)).status == 200)
+  }
+
   @Test func rejectsTheWrongToken() async {
     let server = DemoServer(scenario: .normal, latency: .zero)
     var request = URLRequest(url: DemoFixtures.baseURL.appending(component: "info"))
