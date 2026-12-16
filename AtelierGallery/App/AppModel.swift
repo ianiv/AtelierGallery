@@ -50,6 +50,7 @@ final class AppModel {
       phase = .unpaired
       return
     }
+    let previous = phase
     phase = .verifying
     do {
       let info = try await context.client.info()
@@ -60,8 +61,15 @@ final class AppModel {
       guard self.context === context else { return }
       phase = .failed(error)
     } catch {
-      return
+      guard self.context === context, phase == .verifying else { return }
+      phase = previous
     }
+  }
+
+  /// Verifies the paired Mac unless it already has been, as it is just after `adopt`.
+  func verifyIfNeeded() async {
+    guard serverInfo == nil else { return }
+    await verify()
   }
 
   /// Saves a pairing that has just been verified against its Mac and switches to it.

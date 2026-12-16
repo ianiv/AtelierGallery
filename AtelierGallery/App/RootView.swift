@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
   @Environment(AppModel.self) private var model
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
     @Bindable var bindable = model
@@ -15,9 +16,14 @@ struct RootView: View {
         }
         .id(ObjectIdentifier(context))
         .task(id: ObjectIdentifier(context)) {
-          async let verified: Void = model.verify()
+          async let verified: Void = model.verifyIfNeeded()
+          async let purged: Void = model.connection.purgeStaleCaches()
           await context.thumbnails.trimDiskCache()
-          await verified
+          _ = await (verified, purged)
+        }
+        .task(id: scenePhase) {
+          guard scenePhase == .background else { return }
+          await context.thumbnails.trimDiskCache()
         }
         .sheet(isPresented: $bindable.isShowingConnect) {
           NavigationStack {
@@ -28,6 +34,7 @@ struct RootView: View {
         NavigationStack {
           ConnectView(mode: .initial)
         }
+        .task { await model.connection.purgeStaleCaches() }
       }
     }
     .environment(\.galleryContext, model.context)

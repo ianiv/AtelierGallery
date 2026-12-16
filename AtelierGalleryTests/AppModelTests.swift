@@ -57,6 +57,39 @@ struct AppModelTests {
     #expect(model.connectionError == .unauthorized)
   }
 
+  @Test func cancelledVerifyRestoresThePhase() async throws {
+    let server = StubServer { _ in
+      try await Task.sleep(for: .seconds(10))
+      return StubResponse(status: 401)
+    }
+    let model = makeModel(session: server.session)
+    try model.adopt(PairingLink(name: "Stub", baseURL: server.baseURL, token: server.token), info: try info())
+    let task = Task { await model.verify() }
+    task.cancel()
+    await task.value
+    #expect(model.phase == .connected(try info()))
+  }
+
+  @Test func adoptedMacIsNotVerifiedAgain() async throws {
+    let server = StubServer { _ in .json(Fixtures.info) }
+    let model = makeModel(session: server.session)
+    try model.adopt(PairingLink(name: "Stub", baseURL: server.baseURL, token: server.token), info: try info())
+    await model.verifyIfNeeded()
+    #expect(server.requests.isEmpty)
+    #expect(model.phase == .connected(try info()))
+  }
+
+  @Test func savedMacIsVerifiedOnLaunch() async throws {
+    let server = StubServer { _ in .json(Fixtures.info) }
+    let connection = ConnectionStore(defaults: defaults, secrets: InMemorySecretStore(), cacheRoot: cacheRoot)
+    try connection.pair(PairingLink(name: "Stub", baseURL: server.baseURL, token: server.token))
+    let model = AppModel(connection: connection, session: server.session, cacheRoot: cacheRoot)
+    #expect(model.phase == .verifying)
+    await model.verifyIfNeeded()
+    #expect(server.requests.count == 1)
+    #expect(model.phase == .connected(try info()))
+  }
+
   @Test func disconnectReturnsToConnect() throws {
     let model = makeModel()
     try model.adopt(DemoFixtures.pairingLink, info: try info())

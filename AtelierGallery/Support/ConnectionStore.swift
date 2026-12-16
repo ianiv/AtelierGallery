@@ -18,15 +18,30 @@ final class ConnectionStore {
   @ObservationIgnored private let secrets: any SecretStore
   @ObservationIgnored private let cacheRoot: URL
 
-  init(defaults: UserDefaults = .standard, secrets: any SecretStore = KeychainStore(), cacheRoot: URL = CacheLocations.defaultRoot) {
+  /// A saved record this build may not use, such as a Debug build's plain-HTTP loopback pairing seen by a Release
+  /// build, is forgotten on load.
+  init(
+    defaults: UserDefaults = .standard,
+    secrets: any SecretStore = KeychainStore(),
+    cacheRoot: URL = CacheLocations.defaultRoot,
+    allowsLoopbackHTTP: Bool = PairingLink.allowsLoopbackHTTP
+  ) {
     self.defaults = defaults
     self.secrets = secrets
     self.cacheRoot = cacheRoot
-    server = defaults.data(forKey: Self.serverKey).flatMap { try? JSONDecoder().decode(ServerRecord.self, from: $0) }
+    let saved = defaults.data(forKey: Self.serverKey).flatMap { try? JSONDecoder().decode(ServerRecord.self, from: $0) }
+    if let saved, !Self.isUsable(saved.baseURL, allowsLoopbackHTTP: allowsLoopbackHTTP) {
+      forget(saved.id)
+      defaults.removeObject(forKey: Self.serverKey)
+      server = nil
+    } else {
+      server = saved
+    }
   }
 
   /// Saves `link` as the paired Mac, replacing any other. Re-pairing the same address keeps the server id,
-  /// and so its caches; a different address gets a new id and the old server's token and caches are removed.
+  /// and so its caches; a different address gets a new id, the old server's token is removed and its caches
+  /// are left for `purgeStaleCaches()`.
   @discardableResult
   func pair(_ link: PairingLink, now: Date = .now) throws(ConnectionStoreError) -> ServerRecord {
     let record: ServerRecord
@@ -42,7 +57,7 @@ final class ConnectionStore {
       throw .keychain((error as? KeychainError)?.status ?? errSecInternalError)
     }
     if let previous = server, previous.id != record.id {
-      removeData(for: previous.id)
+      forget(previous.id)
     }
     save(record)
     return record
@@ -54,10 +69,10 @@ final class ConnectionStore {
     save(record)
   }
 
-  /// Forgets the Mac, its token and everything cached from it.
+  /// Forgets the Mac and its token, and sets its caches aside for `purgeStaleCaches()`.
   func disconnect() {
     guard let previous = server else { return }
-    removeData(for: previous.id)
+    forget(previous.id)
     defaults.removeObject(forKey: Self.serverKey)
     server = nil
   }
@@ -81,10 +96,21 @@ final class ConnectionStore {
     server = record
   }
 
-  private func removeData(for serverID: UUID) {
+  /// Deletes, off the main actor, the caches of every Mac but the paired one.
+  func purgeStaleCaches() async {
+    await CacheLocations.purge(keeping: server?.id, root: cacheRoot)
+  }
+
+  private func forget(_ serverID: UUID) {
     try? secrets.delete(account: serverID.uuidString)
-    for directory in CacheLocations.all(for: serverID, root: cacheRoot) {
-      try? FileManager.default.removeItem(at: directory)
+    CacheLocations.discard(for: serverID, root: cacheRoot)
+  }
+
+  private static func isUsable(_ url: URL, allowsLoopbackHTTP: Bool) -> Bool {
+    switch url.scheme?.lowercased() {
+    case "https": true
+    case "http": allowsLoopbackHTTP && PairingLink.isLoopbackHost(url.host() ?? "")
+    default: false
     }
   }
 }

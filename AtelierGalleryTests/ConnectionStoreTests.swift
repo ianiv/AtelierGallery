@@ -14,8 +14,19 @@ struct ConnectionStoreTests {
     defaults = UserDefaults(suiteName: suiteName)!
   }
 
-  private func makeStore() -> ConnectionStore {
-    ConnectionStore(defaults: defaults, secrets: secrets, cacheRoot: cacheRoot)
+  private func makeStore(allowsLoopbackHTTP: Bool = PairingLink.allowsLoopbackHTTP) -> ConnectionStore {
+    ConnectionStore(defaults: defaults, secrets: secrets, cacheRoot: cacheRoot, allowsLoopbackHTTP: allowsLoopbackHTTP)
+  }
+
+  private func exists(_ url: URL) -> Bool {
+    FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+  }
+
+  private func makeDirectories(_ urls: [URL]) throws {
+    for url in urls {
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+      try Data([1]).write(to: url.appending(component: "file"))
+    }
   }
 
   private func link(_ host: String, token: String = "abc", name: String = "Mac") -> PairingLink {
@@ -78,6 +89,58 @@ struct ConnectionStoreTests {
     #expect(makeStore().server == nil)
     #expect(try secrets.read(account: record.id.uuidString) == nil)
     #expect(!FileManager.default.fileExists(atPath: originals.path(percentEncoded: false)))
+  }
+
+  @Test func forgettingAMacSetsItsCachesAsideUntilThePurge() async throws {
+    let store = makeStore()
+    let first = try store.pair(link("a.ts.net"))
+    try makeDirectories(CacheLocations.all(for: first.id, root: cacheRoot))
+    let second = try store.pair(link("b.ts.net"))
+    #expect(CacheLocations.all(for: first.id, root: cacheRoot).allSatisfy { !exists($0) })
+    let trash = CacheLocations.trash(root: cacheRoot)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path(percentEncoded: false)).count == 3)
+    try makeDirectories(CacheLocations.all(for: second.id, root: cacheRoot))
+    await store.purgeStaleCaches()
+    #expect(!exists(trash))
+    #expect(CacheLocations.all(for: second.id, root: cacheRoot).allSatisfy(exists))
+  }
+
+  @Test func purgeRemovesFoldersALateWriteRecreated() async throws {
+    let store = makeStore()
+    let record = try store.pair(link("a.ts.net"))
+    let stray = UUID()
+    try makeDirectories(CacheLocations.all(for: record.id, root: cacheRoot) + CacheLocations.all(for: stray, root: cacheRoot))
+    await store.purgeStaleCaches()
+    #expect(CacheLocations.all(for: stray, root: cacheRoot).allSatisfy { !exists($0) })
+    #expect(CacheLocations.all(for: record.id, root: cacheRoot).allSatisfy(exists))
+  }
+
+  @Test func purgeAfterDisconnectRemovesEverything() async throws {
+    let store = makeStore()
+    let record = try store.pair(link("a.ts.net"))
+    try makeDirectories(CacheLocations.all(for: record.id, root: cacheRoot))
+    store.disconnect()
+    try makeDirectories([CacheLocations.thumbnails(for: record.id, root: cacheRoot)])
+    await store.purgeStaleCaches()
+    #expect(!exists(CacheLocations.trash(root: cacheRoot)))
+    #expect(CacheLocations.all(for: record.id, root: cacheRoot).allSatisfy { !exists($0) })
+  }
+
+  @Test func loopbackHTTPRecordsLoadOnlyWhereAllowed() throws {
+    let loopback = PairingLink(name: "Local", baseURL: URL(string: "http://127.0.0.1:7862/gallery/v1")!, token: "abc")
+    let record = try makeStore(allowsLoopbackHTTP: true).pair(loopback)
+    #expect(makeStore(allowsLoopbackHTTP: true).server == record)
+    let release = makeStore(allowsLoopbackHTTP: false)
+    #expect(release.server == nil)
+    #expect(throws: ConnectionStoreError.notPaired) { try release.endpoint() }
+    #expect(try secrets.read(account: record.id.uuidString) == nil)
+    #expect(makeStore(allowsLoopbackHTTP: true).server == nil)
+  }
+
+  @Test func plainHTTPToAnotherHostNeverLoads() throws {
+    let remote = PairingLink(name: "LAN", baseURL: URL(string: "http://192.168.1.5:7862/gallery/v1")!, token: "abc")
+    try makeStore(allowsLoopbackHTTP: true).pair(remote)
+    #expect(makeStore(allowsLoopbackHTTP: true).server == nil)
   }
 
   @Test func missingTokenIsReported() throws {
