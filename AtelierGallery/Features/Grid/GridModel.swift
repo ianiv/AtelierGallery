@@ -19,6 +19,8 @@ final class GridModel {
   static let loadAhead = 60
   static let viewerLoadAhead = 10
   static let prefetchScreens = 2
+  /// Large thumbnails are several times the bytes of small ones, so fewer are fetched ahead.
+  static let largePrefetchScreens = 1
 
   let project: ProjectID
   private(set) var images: [GalleryImage] = []
@@ -27,7 +29,9 @@ final class GridModel {
   private(set) var isProjectGone = false
   /// The image the viewer is showing, so the grid can bring it on screen before the zoom back to it.
   private(set) var focusedImage: ImageID?
-  var thumbnailSpec: GridThumbnailSpec?
+  var thumbnailSpec: GridThumbnailSpec? {
+    didSet { prefetchedRange = nil }
+  }
 
   @ObservationIgnored private var indices: [ImageID: Int] = [:]
   @ObservationIgnored private var nextCursor: String?
@@ -39,11 +43,18 @@ final class GridModel {
   @ObservationIgnored private var prefetchedRange: Range<Int>?
   @ObservationIgnored private let loadPage: PageLoader
   @ObservationIgnored private let prefetch: Prefetcher
+  @ObservationIgnored private let cancelPrefetches: () -> Void
 
-  init(project: ProjectID, loadPage: @escaping PageLoader, prefetch: @escaping Prefetcher = { _, _ in }) {
+  init(
+    project: ProjectID,
+    loadPage: @escaping PageLoader,
+    prefetch: @escaping Prefetcher = { _, _ in },
+    cancelPrefetches: @escaping () -> Void = {}
+  ) {
     self.project = project
     self.loadPage = loadPage
     self.prefetch = prefetch
+    self.cancelPrefetches = cancelPrefetches
   }
 
   convenience init(project: ProjectID, context: GalleryContext) {
@@ -55,6 +66,9 @@ final class GridModel {
       prefetch: { ids, spec in
         let keys = ids.map { context.thumbnailKey($0, in: project, size: spec.size) }
         Task { await pipeline.prefetch(keys, maxPixel: spec.maxPixel) }
+      },
+      cancelPrefetches: {
+        Task { await pipeline.cancelPrefetches() }
       }
     )
   }
@@ -127,7 +141,7 @@ final class GridModel {
 
   // MARK: - Scrolling
 
-  /// Called as cells scroll into view: loads ahead and prefetches the next two screens in the direction of travel.
+  /// Called as cells scroll into view: loads ahead and prefetches the next screens in the direction of travel.
   func noteVisible(_ ids: [ImageID]) {
     visibleIDs = Set(ids)
     let positions = ids.compactMap { indices[$0] }
@@ -143,6 +157,12 @@ final class GridModel {
     focusedImage = image
     guard let position = indices[image] else { return }
     if position >= images.count - Self.viewerLoadAhead { requestNextPage() }
+  }
+
+  /// Drops queued prefetches once the grid is off screen. The next scroll prefetches again.
+  func stopPrefetching() {
+    prefetchedRange = nil
+    cancelPrefetches()
   }
 
   func isVisible(_ image: ImageID) -> Bool {
@@ -208,7 +228,7 @@ final class GridModel {
 
   private func prefetchAround(_ visible: ClosedRange<Int>, movingUp: Bool) {
     guard let spec = thumbnailSpec else { return }
-    let span = visible.count * Self.prefetchScreens
+    let span = visible.count * (spec.size == .large ? Self.largePrefetchScreens : Self.prefetchScreens)
     let range =
       movingUp
       ? max(0, visible.lowerBound - span)..<visible.lowerBound

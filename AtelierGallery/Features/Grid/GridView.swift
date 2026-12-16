@@ -27,6 +27,7 @@ struct GridView: View {
       }
       .animation(.smooth, value: bannerError)
       .task { await model.loadFirstPage() }
+      .onDisappear { model.stopPrefetching() }
       .onChange(of: layout.thumbnailSpec(scale: displayScale), initial: true) { _, spec in
         model.thumbnailSpec = spec
       }

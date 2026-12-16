@@ -69,6 +69,7 @@ nonisolated final class FakeProject: Sendable {
 
 final class PrefetchLog {
   var batches: [[ImageID]] = []
+  var cancels = 0
 }
 
 @MainActor
@@ -77,7 +78,8 @@ struct GridModelTests {
     GridModel(
       project: ProjectID("TGlyYQ"),
       loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
-      prefetch: { ids, _ in prefetches?.batches.append(ids) }
+      prefetch: { ids, _ in prefetches?.batches.append(ids) },
+      cancelPrefetches: { prefetches?.cancels += 1 }
     )
   }
 
@@ -160,6 +162,32 @@ struct GridModelTests {
 
     model.noteVisible((5..<25).map { FakeProject.image($0).id })
     #expect(prefetches.batches.last == (0..<5).reversed().map { FakeProject.image($0).id })
+  }
+
+  @Test func largeThumbnailsPrefetchOneScreen() async {
+    let prefetches = PrefetchLog()
+    let model = model(FakeProject(count: 500), prefetches: prefetches)
+    model.thumbnailSpec = GridThumbnailSpec(cellPixels: 600)
+    await model.loadFirstPage()
+    model.noteVisible((10..<16).map { FakeProject.image($0).id })
+    #expect(prefetches.batches.last == (16..<22).map { FakeProject.image($0).id })
+  }
+
+  @Test func aNewSpecOrStoppingPrefetchesTheSameRangeAgain() async {
+    let prefetches = PrefetchLog()
+    let model = model(FakeProject(count: 500), prefetches: prefetches)
+    model.thumbnailSpec = GridThumbnailSpec(cellPixels: 300)
+    await model.loadFirstPage()
+    let visible = (10..<30).map { FakeProject.image($0).id }
+    model.noteVisible(visible)
+    model.thumbnailSpec = GridThumbnailSpec(cellPixels: 200)
+    model.noteVisible(visible)
+    #expect(prefetches.batches.count == 2)
+
+    model.stopPrefetching()
+    #expect(prefetches.cancels == 1)
+    model.noteVisible(visible)
+    #expect(prefetches.batches.count == 3)
   }
 
   @Test func projectNotFoundMarksTheProjectGone() async {
