@@ -7,41 +7,55 @@ final class SharePresenter: SharePresenting {
   /// The anchor's last window, for when the anchor itself has gone, such as when the viewer hid its controls.
   fileprivate weak var window: UIWindow?
 
+  /// How many times presenting waits for a controller on top to finish going away before giving up.
+  static let presentationAttempts = 10
+  static let presentationRetryDelay: Duration = .milliseconds(100)
+
   func present(_ item: ShareItem, completion: @escaping () -> Void) {
-    guard let window = anchor?.window ?? window ?? Self.keyWindow, let top = Self.topViewController(in: window) else {
+    guard let window = anchor?.window ?? window ?? Self.keyWindow else {
       completion()
       return
     }
     let controller = UIActivityViewController(
       activityItems: [OriginalShareItem(url: item.file.url, title: item.title, icon: item.icon)], applicationActivities: nil)
     controller.completionWithItemsHandler = { _, _, _, _ in completion() }
-    guard top.isBeingDismissed else {
-      show(controller, from: top, completion: completion)
-      return
-    }
-    let fallback = top.presentingViewController ?? top
-    guard let coordinator = top.transitionCoordinator else {
-      show(controller, from: fallback, completion: completion)
-      return
-    }
-    let isQueued = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-      guard let self, let host = Self.topViewController(in: window) else { return completion() }
-      show(controller, from: host, completion: completion)
-    }
-    if !isQueued { show(controller, from: fallback, completion: completion) }
+    present(controller, in: window, attemptsLeft: Self.presentationAttempts, completion: completion)
   }
 
-  /// UIKit refuses to present from a controller that is still presenting another, and then never calls the
-  /// sheet's completion handler, so `completion` is called here instead.
-  private func show(
+  /// UIKit refuses to present from a controller that is being dismissed or still presenting another, and then never
+  /// calls the sheet's completion handler. So this waits for the dismissal to finish, and calls `completion` itself
+  /// when the sheet can't be shown.
+  private func present(
     _ controller: UIActivityViewController,
-    from host: UIViewController,
+    in window: UIWindow,
+    attemptsLeft: Int,
     completion: @escaping () -> Void
   ) {
-    guard host.presentedViewController == nil else {
+    guard let host = Self.topViewController(in: window) else {
       completion()
       return
     }
+    guard host.isBeingDismissed || host.presentedViewController != nil else {
+      show(controller, from: host)
+      return
+    }
+    guard attemptsLeft > 0 else {
+      completion()
+      return
+    }
+    let tryAgain = { [weak self] in
+      guard let self else { return completion() }
+      present(controller, in: window, attemptsLeft: attemptsLeft - 1, completion: completion)
+    }
+    let isQueued = host.transitionCoordinator?.animate(alongsideTransition: nil) { _ in tryAgain() } ?? false
+    guard !isQueued else { return }
+    Task {
+      try? await Task.sleep(for: Self.presentationRetryDelay)
+      tryAgain()
+    }
+  }
+
+  private func show(_ controller: UIActivityViewController, from host: UIViewController) {
     if let popover = controller.popoverPresentationController {
       if let anchor, anchor.window != nil {
         popover.sourceItem = anchor
