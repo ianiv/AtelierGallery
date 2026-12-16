@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 SCHEME=AtelierGallery
+UI_SCHEME=AtelierGalleryUITests
 RUNTIME_PREFIX="com.apple.CoreSimulator.SimRuntime.iOS-27-2"
 PREFERRED_DEVICES=("iPhone 17" "iPhone 18 Pro" "iPhone Air")
 
@@ -55,6 +56,11 @@ run_xcodebuild() {
 
 results_dir=$(mktemp -d)
 trap 'rm -rf "$results_dir"' EXIT
+
+# The UI tests only build here, so they can't rot. They build first because both schemes share the app product,
+# and the unit-test build must be the one that embeds its test bundle.
+step "build-for-testing (UI tests, not run)"
+run_xcodebuild build-for-testing -scheme "$UI_SCHEME" -destination "$destination"
 
 step "build-for-testing"
 run_xcodebuild build-for-testing -scheme "$SCHEME" -destination "$destination"
