@@ -40,13 +40,22 @@ nonisolated enum CacheLocations {
 
   /// Empties the trash and deletes the caches of every server but `serverID`. A load that was still running when
   /// its server was forgotten can recreate that server's folder, so discarding alone isn't enough.
+  ///
+  /// Emptying the trash can take seconds, and a Mac paired in the meantime starts writing its own folders, which
+  /// `serverID` doesn't name. Folders created after the purge began are therefore left for the next purge.
   @concurrent static func purge(keeping serverID: UUID?, root: URL = defaultRoot) async {
+    let start = Date.now
     let manager = FileManager.default
     try? manager.removeItem(at: trash(root: root))
+    if Task.isCancelled { return }
     for kind in kinds {
       let parent = root.appending(component: kind, directoryHint: .isDirectory)
-      guard let children = try? manager.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil) else { continue }
+      let keys: Set<URLResourceKey> = [.creationDateKey]
+      guard let children = try? manager.contentsOfDirectory(at: parent, includingPropertiesForKeys: Array(keys))
+      else { continue }
       for child in children where child.lastPathComponent != serverID?.uuidString {
+        if Task.isCancelled { return }
+        if let created = try? child.resourceValues(forKeys: keys).creationDate, created >= start { continue }
         try? manager.removeItem(at: child)
       }
     }

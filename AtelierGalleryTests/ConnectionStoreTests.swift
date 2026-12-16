@@ -126,6 +126,35 @@ struct ConnectionStoreTests {
     #expect(CacheLocations.all(for: record.id, root: cacheRoot).allSatisfy { !exists($0) })
   }
 
+  @Test func purgeKeepsFoldersCreatedAfterItStarted() async throws {
+    let stale = UUID()
+    let fresh = UUID()
+    try makeDirectories(CacheLocations.all(for: stale, root: cacheRoot) + CacheLocations.all(for: fresh, root: cacheRoot))
+    for url in CacheLocations.all(for: fresh, root: cacheRoot) {
+      try FileManager.default.setAttributes([.creationDate: Date.now.addingTimeInterval(60)], ofItemAtPath: url.path(percentEncoded: false))
+    }
+    await CacheLocations.purge(keeping: nil, root: cacheRoot)
+    #expect(CacheLocations.all(for: stale, root: cacheRoot).allSatisfy { !exists($0) })
+    #expect(CacheLocations.all(for: fresh, root: cacheRoot).allSatisfy(exists))
+  }
+
+  @Test func cancelledPurgeEmptiesTheTrashAndStops() async throws {
+    let store = makeStore()
+    let record = try store.pair(link("a.ts.net"))
+    try makeDirectories(CacheLocations.all(for: record.id, root: cacheRoot))
+    store.disconnect()
+    let stray = UUID()
+    try makeDirectories(CacheLocations.all(for: stray, root: cacheRoot))
+    let root = cacheRoot
+    let purge = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      await CacheLocations.purge(keeping: nil, root: root)
+    }
+    await purge.value
+    #expect(!exists(CacheLocations.trash(root: cacheRoot)))
+    #expect(CacheLocations.all(for: stray, root: cacheRoot).allSatisfy(exists))
+  }
+
   @Test func loopbackHTTPRecordsLoadOnlyWhereAllowed() throws {
     let loopback = PairingLink(name: "Local", baseURL: URL(string: "http://127.0.0.1:7862/gallery/v1")!, token: "abc")
     let record = try makeStore(allowsLoopbackHTTP: true).pair(loopback)
