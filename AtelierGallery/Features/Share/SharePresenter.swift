@@ -16,22 +16,32 @@ final class SharePresenter: SharePresenting {
       activityItems: [OriginalShareItem(url: item.file.url, title: item.title, icon: item.icon)], applicationActivities: nil)
     controller.completionWithItemsHandler = { _, _, _, _ in completion() }
     guard top.isBeingDismissed else {
-      show(controller, from: top)
+      show(controller, from: top, completion: completion)
       return
     }
     let fallback = top.presentingViewController ?? top
     guard let coordinator = top.transitionCoordinator else {
-      show(controller, from: fallback)
+      show(controller, from: fallback, completion: completion)
       return
     }
     let isQueued = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
       guard let self, let host = Self.topViewController(in: window) else { return completion() }
-      show(controller, from: host)
+      show(controller, from: host, completion: completion)
     }
-    if !isQueued { show(controller, from: fallback) }
+    if !isQueued { show(controller, from: fallback, completion: completion) }
   }
 
-  private func show(_ controller: UIActivityViewController, from host: UIViewController) {
+  /// UIKit refuses to present from a controller that is still presenting another, and then never calls the
+  /// sheet's completion handler, so `completion` is called here instead.
+  private func show(
+    _ controller: UIActivityViewController,
+    from host: UIViewController,
+    completion: @escaping () -> Void
+  ) {
+    guard host.presentedViewController == nil else {
+      completion()
+      return
+    }
     if let popover = controller.popoverPresentationController {
       if let anchor, anchor.window != nil {
         popover.sourceItem = anchor
