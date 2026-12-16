@@ -154,15 +154,15 @@ final class GridViewerUITests: XCTestCase {
 
   @MainActor func testViewerOfflineOffersRetry() throws {
     let app = launch([
-      "-AGRoute", "viewer:\(Self.project)/12996", "-AGDemoScenario", "pages-offline", "-AGDemoLatency", "1",
+      "-AGRoute", "viewer:\(Self.project)/12996", "-AGDemoScenario", "pages-offline", "-AGDemoLatency", "4",
     ])
     let retry = app.buttons["viewer.retry"]
-    XCTAssertTrue(retry.waitForExistence(timeout: 10))
+    XCTAssertTrue(retry.waitForExistence(timeout: 20))
     sleep(1)
     save("viewer-missing-retry")
     retry.tap()
     XCTAssertTrue(retry.waitForNonExistence(timeout: 5), "Try Again should start loading again")
-    XCTAssertTrue(retry.waitForExistence(timeout: 10), "The failure should offer Try Again again")
+    XCTAssertTrue(retry.waitForExistence(timeout: 15), "The failure should offer Try Again again")
   }
 
   @MainActor func testVideoItem() throws {
