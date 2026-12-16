@@ -16,6 +16,8 @@ final class OriginalDownload {
   fileprivate(set) var state: State = .idle
   /// 0...1 while downloading; 1 once ready.
   fileprivate(set) var fraction: Double = 0
+  /// When the store asks again, while `state` is `.waitingToRetry`.
+  fileprivate(set) var retryDate: Date?
   @ObservationIgnored fileprivate var flight: UUID?
 
   var isActive: Bool {
@@ -56,7 +58,10 @@ final class OriginalDownloads {
     download(for: OriginalKey(project: project, image: image))
   }
 
+  /// Runs on the download's own task, which `OriginalStore` cancels before it can start another download of the same
+  /// image, so a cancelled one arriving late must not take the state back from the newer one.
   func begin(_ key: OriginalKey, flight: UUID) {
+    guard !Task.isCancelled else { return }
     let download = download(for: key)
     download.flight = flight
     download.fraction = 0
@@ -73,6 +78,7 @@ final class OriginalDownloads {
     let download = download(for: key)
     guard download.flight == flight else { return }
     download.fraction = 0
+    download.retryDate = .now + TimeInterval(delay.components.seconds) + Double(delay.components.attoseconds) / 1e18
     download.state = .waitingToRetry(attempt: attempt, delay: delay)
   }
 

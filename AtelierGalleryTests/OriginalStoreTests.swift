@@ -79,7 +79,7 @@ struct OriginalStoreTests {
   }
 
   @Test func keepsTheServersFilenameAndPosterFlag() async throws {
-    let png = Data(repeating: 0xCD, count: 2048)
+    let png = OriginalCache.pngSignature + Data(repeating: 0xCD, count: 2048)
     let stub = StubServer { _ in
       StubResponse(
         status: 200,
@@ -142,6 +142,8 @@ struct OriginalStoreTests {
     let task = Task { try await store.file(for: image, in: project) }
     await clock.waitForSleepers()
     #expect(download(in: store).state == .waitingToRetry(attempt: 1, delay: .seconds(5)))
+    let retryIn = try #require(download(in: store).retryDate).timeIntervalSinceNow
+    #expect(retryIn > 4 && retryIn <= 5)
     task.cancel()
     let result = await task.result
     #expect(throws: CancellationError.self) { try result.get() }
@@ -167,7 +169,7 @@ struct OriginalStoreTests {
       let key = OriginalKey(project: project, image: ImageID("\(index)"))
       let staging = cache.makeStagingFolder()
       try manager.createDirectory(at: staging, withIntermediateDirectories: true)
-      try Data(repeating: 1, count: 10_000).write(to: staging.appending(component: "\(index).png"))
+      try (OriginalCache.pngSignature + Data(repeating: 1, count: 10_000)).write(to: staging.appending(component: "\(index).png"))
       let file = try cache.install(OriginalFile(url: staging, filename: "\(index).png", isPoster: false), stagedIn: staging, for: key)
       let date = Date(timeIntervalSinceNow: Double(index - 10) * 60)
       try manager.setAttributes([.modificationDate: date], ofItemAtPath: file.url.path())
@@ -181,6 +183,57 @@ struct OriginalStoreTests {
     #expect(manager.fileExists(atPath: folders[1].path()))
     #expect(manager.fileExists(atPath: folders[2].path()))
     #expect(!manager.fileExists(atPath: abandoned.path()))
+  }
+
+  @Test func trimKeepsAStagingFolderThatIsStillInUse() async throws {
+    let cache = OriginalCache(directory: directory)
+    let staging = cache.makeStagingFolder()
+    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+    await cache.trim(toBytes: 0, now: Date(timeIntervalSinceNow: 59 * 60))
+    #expect(FileManager.default.fileExists(atPath: staging.path()))
+  }
+
+  @Test(arguments: [Data(), Data("not a png".utf8), OriginalCache.pngSignature.prefix(4)])
+  func installRefusesAFileThatIsNotAPNG(_ body: Data) throws {
+    let cache = OriginalCache(directory: directory)
+    let key = OriginalKey(project: project, image: image)
+    let staging = cache.makeStagingFolder()
+    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+    let url = staging.appending(component: "42.png")
+    try body.write(to: url)
+    #expect(throws: GalleryError.self) {
+      _ = try cache.install(OriginalFile(url: url, filename: "42.png", isPoster: false), stagedIn: staging, for: key)
+    }
+    #expect(cache.file(for: key) == nil)
+  }
+
+  @Test func aFailedInstallLeavesNoCacheEntry() async throws {
+    let server = FakeOriginals { try Data().write(to: $0) }
+    let store = makeStore(server)
+    await #expect(throws: GalleryError.self) {
+      _ = try await store.file(for: image, in: project)
+    }
+    let cache = OriginalCache(directory: directory)
+    #expect(cache.file(for: OriginalKey(project: project, image: image)) == nil)
+    #expect(await store.cachedFile(for: image, in: project) == nil)
+    let staged = try FileManager.default.contentsOfDirectory(atPath: directory.appending(component: ".staging").path())
+    #expect(staged.isEmpty)
+    #expect(download(in: store).error != nil)
+  }
+
+  @Test func aCancelledDownloadThatStartsLateLeavesTheNewerOneAlone() async throws {
+    let downloads = OriginalDownloads()
+    let key = OriginalKey(project: project, image: image)
+    let newer = UUID()
+    downloads.begin(key, flight: newer)
+    let stale = Task { downloads.begin(key, flight: UUID()) }
+    stale.cancel()
+    await stale.value
+    downloads.progress(key, flight: newer, fraction: 0.5)
+    #expect(downloads.download(for: key).fraction == 0.5)
+    let file = OriginalFile(url: directory.appending(component: "42.png"), filename: "42.png", isPoster: false)
+    downloads.finish(key, flight: newer, with: .success(file))
+    #expect(downloads.download(for: key).state == .ready(file))
   }
 
   @Test func idsThatLookLikePathsStayInsideTheCache() {
@@ -204,7 +257,7 @@ nonisolated final class FakeOriginals: Sendable {
     var cancelled = 0
   }
 
-  static let body = Data("png".utf8)
+  static let body = OriginalCache.pngSignature + Data("png".utf8)
 
   private struct State {
     var stats = Stats()

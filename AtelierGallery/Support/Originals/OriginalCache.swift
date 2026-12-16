@@ -11,6 +11,7 @@ nonisolated struct OriginalKey: Hashable, Sendable {
 /// A `.poster` file beside the PNG marks a video's poster frame. Reads refresh the PNG's date, so trimming is LRU.
 nonisolated struct OriginalCache: Sendable {
   static let defaultLimit = 1024 * 1024 * 1024
+  static let pngSignature = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
   private static let posterMarker = ".poster"
   private static let stagingName = ".staging"
@@ -44,8 +45,11 @@ nonisolated struct OriginalCache: Sendable {
     directory.appending(components: Self.stagingName, UUID().uuidString, directoryHint: .isDirectory)
   }
 
-  /// Moves a finished download's staging folder into place, replacing any older copy of the same image.
+  /// Moves a finished download's staging folder into place, replacing any older copy of the same image. Refuses a
+  /// file that isn't a PNG, so a truncated or empty body is never served from the cache.
   func install(_ file: OriginalFile, stagedIn staging: URL, for key: OriginalKey) throws(GalleryError) -> OriginalFile {
+    let staged = staging.appending(component: file.filename, directoryHint: .notDirectory)
+    guard Self.isPNG(staged) else { throw .invalidResponse("The Mac didn't send a PNG.") }
     let manager = FileManager.default
     let destination = folder(for: key)
     do {
@@ -90,6 +94,12 @@ nonisolated struct OriginalCache: Sendable {
   }
 
   // MARK: - Private
+
+  private static func isPNG(_ url: URL) -> Bool {
+    guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+    defer { try? handle.close() }
+    return (try? handle.read(upToCount: pngSignature.count)) == pngSignature
+  }
 
   private func removeAbandonedStaging(now: Date) {
     let staging = directory.appending(component: Self.stagingName, directoryHint: .isDirectory)
