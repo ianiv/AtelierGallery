@@ -30,6 +30,8 @@ final class AppModel {
   var notice: String?
   /// Set by the viewer while its chrome is hidden. The status bar only follows the root view's preference.
   var hidesStatusBar = false
+  /// The grid filter, shared by every project. It lasts until the app quits.
+  var gridFilter = GalleryFilter()
 
   @ObservationIgnored private let cacheRoot: URL
 

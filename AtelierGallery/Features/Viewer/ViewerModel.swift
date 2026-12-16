@@ -39,10 +39,12 @@ final class ViewerModel {
     return grid.error
   }
 
-  /// "12 of 3,000", using the Mac's total rather than how many images have loaded so far.
+  /// "12 of 3,000", using the Mac's total rather than how many images have loaded so far. Under a filter, the total
+  /// is how many images pass it.
   var positionText: String {
     guard let currentID, let index = grid.index(of: currentID) else { return "" }
-    let total = max(grid.total ?? grid.images.count, grid.images.count)
+    let count = grid.images.count
+    let total = grid.filter.isActive ? count : max(grid.total ?? count, count)
     return "\((index + 1).formatted()) of \(total.formatted())"
   }
 

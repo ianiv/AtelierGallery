@@ -16,7 +16,8 @@ final class GridModels {
     }
   }
 
-  func model(for project: ProjectID, context: GalleryContext) -> GridModel {
+  /// The open project's model, or a new one showing `filter`.
+  func model(for project: ProjectID, context: GalleryContext, filter: GalleryFilter) -> GridModel {
     if contextID != ObjectIdentifier(context) {
       models = [:]
       editors = [:]
@@ -25,7 +26,7 @@ final class GridModels {
     let client = context.client
     return model(
       for: project,
-      makeModel: { GridModel(project: project, context: context, ratings: $0) },
+      makeModel: { GridModel(project: project, context: context, ratings: $0, filter: filter) },
       makeEditor: { RatingEditor { image, rating in try await client.setRating(rating, for: image, in: project) } }
     )
   }

@@ -237,7 +237,9 @@ struct ViewerView: View {
     if let error { return "\(error.explanation)\n\n\(error.recovery)" }
     return model.canRetryStart
       ? "The project's images stopped loading before this one."
-      : "It may have been deleted in Atelier."
+      : model.grid.filter.isActive
+        ? "It doesn't match the filter (\(model.grid.filter.summary)), or it was deleted in Atelier."
+        : "It may have been deleted in Atelier."
   }
 
   private func videoLabel(_ image: GalleryImage) -> String {

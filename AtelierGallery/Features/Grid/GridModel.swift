@@ -2,6 +2,11 @@ import Foundation
 import Observation
 
 /// One project's images, paged in from the Mac and shared by the grid and the viewer.
+///
+/// `allImages` is everything loaded so far; `images` is the part of it the filter lets through, and is what the grid,
+/// the viewer and prefetching use. Whether an image passes is decided when the filter is applied or its page arrives,
+/// not when its rating changes, so an image rated out of the filter stays until the filter changes or the list
+/// reloads. While a filter is on, the whole project loads.
 @Observable
 final class GridModel {
   typealias PageLoader = @Sendable (_ cursor: String?, _ limit: Int) async throws -> ImagePage
@@ -15,6 +20,8 @@ final class GridModel {
   }
 
   static let pageSize = 200
+  /// The largest page the Mac serves, used while a filter is on.
+  static let fullPageSize = 500
   /// The next page loads once the last visible image is this close to the end of what's loaded.
   static let loadAhead = 60
   static let viewerLoadAhead = 10
@@ -25,6 +32,8 @@ final class GridModel {
   let project: ProjectID
   let ratings: RatingEditor
   private(set) var images: [GalleryImage] = []
+  private(set) var allImages: [GalleryImage] = []
+  private(set) var filter: GalleryFilter
   private(set) var total: Int?
   private(set) var loadState = LoadState.idle
   private(set) var isProjectGone = false
@@ -35,6 +44,8 @@ final class GridModel {
   }
 
   @ObservationIgnored private var indices: [ImageID: Int] = [:]
+  @ObservationIgnored private var allIndices: [ImageID: Int] = [:]
+  @ObservationIgnored private var loadAllTask: Task<Void, Never>?
   @ObservationIgnored private var nextCursor: String?
   @ObservationIgnored private var hasLoadedFirstPage = false
   @ObservationIgnored private var pageTask: Task<Void, Never>?
@@ -51,9 +62,11 @@ final class GridModel {
     loadPage: @escaping PageLoader,
     prefetch: @escaping Prefetcher = { _, _ in },
     cancelPrefetches: @escaping () -> Void = {},
-    ratings: RatingEditor = RatingEditor(write: RatingEditor.readOnly)
+    ratings: RatingEditor = RatingEditor(write: RatingEditor.readOnly),
+    filter: GalleryFilter = GalleryFilter()
   ) {
     self.project = project
+    self.filter = filter
     self.loadPage = loadPage
     self.prefetch = prefetch
     self.cancelPrefetches = cancelPrefetches
@@ -61,7 +74,7 @@ final class GridModel {
     ratings.grid = self
   }
 
-  convenience init(project: ProjectID, context: GalleryContext, ratings: RatingEditor) {
+  convenience init(project: ProjectID, context: GalleryContext, ratings: RatingEditor, filter: GalleryFilter) {
     let client = context.client
     let pipeline = context.thumbnails
     self.init(
@@ -74,7 +87,8 @@ final class GridModel {
       cancelPrefetches: {
         Task { await pipeline.cancelPrefetches() }
       },
-      ratings: ratings
+      ratings: ratings,
+      filter: filter
     )
   }
 
@@ -100,7 +114,24 @@ final class GridModel {
 
   func loadFirstPage() async {
     guard !hasLoadedFirstPage else { return }
-    await loadNextPage()
+    if filter.isActive {
+      await loadAll()
+    } else {
+      await loadNextPage()
+    }
+  }
+
+  /// Pages in the rest of the project, in pages as large as the Mac serves. Stops at a failure, and when the list is
+  /// refreshed or the filter changes.
+  func loadAll() async {
+    if loadAllTask == nil {
+      let generation = generation
+      loadAllTask = Task {
+        await self.pageThroughAll(generation: generation)
+        if generation == self.generation { self.loadAllTask = nil }
+      }
+    }
+    await loadAllTask?.value
   }
 
   /// Loads the next page, or waits for the one already loading. Only one page request is ever in flight.
@@ -115,23 +146,48 @@ final class GridModel {
   /// Clears a failure and tries the page again.
   func retry() {
     guard error != nil else { return }
-    loadState = images.isEmpty ? .idle : .loaded
-    requestNextPage()
+    loadState = allImages.isEmpty ? .idle : .loaded
+    if filter.isActive {
+      Task { await loadAll() }
+    } else {
+      requestNextPage()
+    }
   }
 
   /// Reloads from the first page, replacing the list once the Mac answers.
   func refresh() async {
-    pageTask?.cancel()
-    pageTask = nil
-    generation += 1
+    invalidateLoads()
     let generation = generation
+    let limit = pageLimit
     loadState = .loading
     let task = Task { [loadPage] in
-      let result = await capture { try await loadPage(nil, Self.pageSize) }
+      let result = await capture { try await loadPage(nil, limit) }
       self.finishPage(result, generation: generation, replacing: true)
     }
     pageTask = task
     await task.value
+    if filter.isActive, generation == self.generation { Task { await loadAll() } }
+  }
+
+  /// Shows only the images `filter` lets through, loading the whole project if it is on.
+  func apply(_ filter: GalleryFilter) {
+    guard filter != self.filter else { return }
+    self.filter = filter
+    invalidateLoads()
+    if loadState == .loading { loadState = hasLoadedFirstPage ? .loaded : .idle }
+    images = []
+    indices = [:]
+    include(allImages)
+    visibleRange = nil
+    prefetchedRange = nil
+    focusedImage = nil
+    cancelPrefetches()
+    guard error == nil else { return }
+    if filter.isActive {
+      Task { await loadAll() }
+    } else if !hasLoadedFirstPage {
+      requestNextPage()
+    }
   }
 
   /// Pages in until `image` is loaded, for a viewer opened on an image the grid hasn't reached. Gives up when a
@@ -140,9 +196,9 @@ final class GridModel {
   func ensureLoaded(_ image: ImageID) async -> Bool {
     while indices[image] == nil {
       guard canLoadMore, error == nil, !Task.isCancelled else { return false }
-      let before = (count: images.count, cursor: nextCursor)
+      let before = (count: allImages.count, cursor: nextCursor)
       await loadNextPage()
-      if indices[image] == nil, images.count == before.count, nextCursor == before.cursor { return false }
+      if indices[image] == nil, allImages.count == before.count, nextCursor == before.cursor { return false }
     }
     return true
   }
@@ -151,14 +207,14 @@ final class GridModel {
 
   /// Shows a rating before the Mac has confirmed it. `RatingEditor` is the only caller.
   func setLocalRating(_ rating: Int, for image: ImageID) {
-    guard let index = indices[image], images[index].rating != rating else { return }
-    images[index].rating = rating
+    if let index = allIndices[image], allImages[index].rating != rating { allImages[index].rating = rating }
+    if let index = indices[image], images[index].rating != rating { images[index].rating = rating }
   }
 
   /// Takes the Mac's copy of an image that is already loaded.
   func replace(_ image: GalleryImage) {
-    guard let index = indices[image.id], images[index] != image else { return }
-    images[index] = image
+    if let index = allIndices[image.id], allImages[index] != image { allImages[index] = image }
+    if let index = indices[image.id], images[index] != image { images[index] = image }
   }
 
   func noteProjectGone() {
@@ -212,12 +268,32 @@ final class GridModel {
     startPageLoad()
   }
 
+  private var pageLimit: Int { filter.isActive ? Self.fullPageSize : Self.pageSize }
+
+  /// Drops the page on its way and stops `loadAll`, so neither changes the list once it no longer applies.
+  private func invalidateLoads() {
+    pageTask?.cancel()
+    pageTask = nil
+    loadAllTask = nil
+    generation += 1
+  }
+
+  private func pageThroughAll(generation: Int) async {
+    while generation == self.generation, canLoadMore, error == nil {
+      let before = (count: allImages.count, cursor: nextCursor)
+      if pageTask == nil { startPageLoad() }
+      await pageTask?.value
+      if allImages.count == before.count, nextCursor == before.cursor { return }
+    }
+  }
+
   private func startPageLoad() {
     let cursor = nextCursor
     let generation = generation
+    let limit = pageLimit
     loadState = .loading
     pageTask = Task { [loadPage] in
-      let result = await capture { try await loadPage(cursor, Self.pageSize) }
+      let result = await capture { try await loadPage(cursor, limit) }
       self.finishPage(result, generation: generation, replacing: false)
     }
   }
@@ -230,6 +306,8 @@ final class GridModel {
       if replacing {
         images = []
         indices = [:]
+        allImages = []
+        allIndices = [:]
         visibleRange = nil
         prefetchedRange = nil
       }
@@ -249,12 +327,23 @@ final class GridModel {
   private func append(_ page: [GalleryImage]) {
     var fresh: [GalleryImage] = []
     fresh.reserveCapacity(page.count)
-    for var image in page where indices[image.id] == nil {
-      indices[image.id] = images.count + fresh.count
+    for var image in page where allIndices[image.id] == nil {
+      allIndices[image.id] = allImages.count + fresh.count
       if let pending = ratings.pendingRating(for: image.id) { image.rating = pending }
       fresh.append(image)
     }
-    images.append(contentsOf: fresh)
+    allImages.append(contentsOf: fresh)
+    include(fresh)
+  }
+
+  /// Adds the images among `candidates` that the filter lets through, counting ratings not yet saved.
+  private func include(_ candidates: [GalleryImage]) {
+    let passing =
+      filter.isActive
+      ? candidates.filter { filter.matches(rating: ratings.pendingRating(for: $0.id) ?? $0.rating, isVideo: $0.isVideo) }
+      : candidates
+    for (offset, image) in passing.enumerated() { indices[image.id] = images.count + offset }
+    images.append(contentsOf: passing)
   }
 
   private func prefetchAround(_ visible: ClosedRange<Int>, movingUp: Bool) {

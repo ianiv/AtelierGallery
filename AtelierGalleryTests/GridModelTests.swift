@@ -4,12 +4,13 @@ import Testing
 
 @testable import AtelierGallery
 
-/// Serves a project of `count` images in pages, recording each request's cursor. With a `failure`, `failures`
-/// requests throw it once `successes` requests have succeeded.
+/// Serves a project of `count` images in pages, recording each request's cursor and limit. With a `failure`,
+/// `failures` requests throw it once `successes` requests have succeeded. Held requests wait in order for `release()`.
 nonisolated final class FakeProject: Sendable {
   private struct State {
     var cursors: [String?] = []
-    var gate: CheckedContinuation<Void, Never>?
+    var limits: [Int] = []
+    var gates: [CheckedContinuation<Void, Never>] = []
     var holds = false
     var successesLeft = 0
     var failuresLeft = 0
@@ -19,11 +20,21 @@ nonisolated final class FakeProject: Sendable {
   private let state = Mutex(State())
   private let overlap: Int
   private let failure: (any Error)?
+  private let makeImage: @Sendable (Int) -> GalleryImage
 
-  init(count: Int, overlap: Int = 0, failure: (any Error)? = nil, successes: Int = 0, failures: Int = .max, holdsRequests: Bool = false) {
+  init(
+    count: Int,
+    overlap: Int = 0,
+    failure: (any Error)? = nil,
+    successes: Int = 0,
+    failures: Int = .max,
+    holdsRequests: Bool = false,
+    image: @escaping @Sendable (Int) -> GalleryImage = { FakeProject.image($0) }
+  ) {
     self.count = count
     self.overlap = overlap
     self.failure = failure
+    makeImage = image
     state.withLock {
       $0.holds = holdsRequests
       $0.successesLeft = successes
@@ -32,12 +43,19 @@ nonisolated final class FakeProject: Sendable {
   }
 
   var cursors: [String?] { state.withLock { $0.cursors } }
-  var isHolding: Bool { state.withLock { $0.gate != nil } }
+  var limits: [Int] { state.withLock { $0.limits } }
+  var heldCount: Int { state.withLock { $0.gates.count } }
+  var isHolding: Bool { heldCount > 0 }
 
-  static func image(_ index: Int) -> GalleryImage {
+  /// Rated `index % 6`, with every 17th image a video and every 7th a depth map, like the demo library.
+  static func mixed(_ index: Int) -> GalleryImage {
+    image(index, rating: index % 6, isVideo: index % 17 == 16, isDepthMap: index % 7 == 6)
+  }
+
+  static func image(_ index: Int, rating: Int = 0, isVideo: Bool = false, isDepthMap: Bool = false) -> GalleryImage {
     GalleryImage(
       id: ImageID(String(100_000 - index)),
-      kind: .image,
+      kind: isVideo ? .video : .image,
       width: 1024,
       height: 1024,
       createdAt: Date(timeIntervalSince1970: 1_797_000_000 - Double(index)),
@@ -45,20 +63,21 @@ nonisolated final class FakeProject: Sendable {
       negativePrompt: "",
       model: "H3 Image",
       seed: index,
-      rating: 0,
-      isVideo: false,
+      rating: rating,
+      isVideo: isVideo,
       video: nil,
-      isDepthMap: false
+      isDepthMap: isDepthMap
     )
   }
 
   func page(cursor: String?, limit: Int) async throws -> ImagePage {
     let holds = state.withLock {
       $0.cursors.append(cursor)
+      $0.limits.append(limit)
       return $0.holds
     }
     if holds {
-      await withCheckedContinuation { continuation in state.withLock { $0.gate = continuation } }
+      await withCheckedContinuation { continuation in state.withLock { $0.gates.append(continuation) } }
     }
     let fails = state.withLock { state -> Bool in
       if state.successesLeft > 0 {
@@ -72,20 +91,20 @@ nonisolated final class FakeProject: Sendable {
     if fails, let failure { throw failure }
     let start = max((cursor.flatMap(Int.init) ?? 0) - overlap, 0)
     let end = min(start + limit, count)
-    let images = (start..<end).map(Self.image)
+    let images = (start..<end).map(makeImage)
     return ImagePage(images: images, nextCursor: end < count ? String(end) : nil, total: count)
   }
 
+  /// Lets the oldest held request go on.
   func release() {
     let gate = state.withLock { state -> CheckedContinuation<Void, Never>? in
-      defer { state.gate = nil }
-      return state.gate
+      state.gates.isEmpty ? nil : state.gates.removeFirst()
     }
     gate?.resume()
   }
 
-  func waitUntilHolding() async {
-    while !isHolding { await Task.yield() }
+  func waitUntilHolding(_ count: Int = 1) async {
+    while heldCount < count { await Task.yield() }
   }
 }
 
