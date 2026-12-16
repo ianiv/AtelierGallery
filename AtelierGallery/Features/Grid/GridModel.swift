@@ -23,6 +23,7 @@ final class GridModel {
   static let largePrefetchScreens = 1
 
   let project: ProjectID
+  let ratings: RatingEditor
   private(set) var images: [GalleryImage] = []
   private(set) var total: Int?
   private(set) var loadState = LoadState.idle
@@ -49,12 +50,15 @@ final class GridModel {
     project: ProjectID,
     loadPage: @escaping PageLoader,
     prefetch: @escaping Prefetcher = { _, _ in },
-    cancelPrefetches: @escaping () -> Void = {}
+    cancelPrefetches: @escaping () -> Void = {},
+    ratings: RatingEditor = RatingEditor(write: RatingEditor.readOnly)
   ) {
     self.project = project
     self.loadPage = loadPage
     self.prefetch = prefetch
     self.cancelPrefetches = cancelPrefetches
+    self.ratings = ratings
+    ratings.grid = self
   }
 
   convenience init(project: ProjectID, context: GalleryContext) {
@@ -69,7 +73,8 @@ final class GridModel {
       },
       cancelPrefetches: {
         Task { await pipeline.cancelPrefetches() }
-      }
+      },
+      ratings: RatingEditor { image, rating in try await client.setRating(rating, for: image, in: project) }
     )
   }
 
@@ -140,6 +145,24 @@ final class GridModel {
       if indices[image] == nil, images.count == before.count, nextCursor == before.cursor { return false }
     }
     return true
+  }
+
+  // MARK: - Ratings
+
+  /// Shows a rating before the Mac has confirmed it. `RatingEditor` is the only caller.
+  func setLocalRating(_ rating: Int, for image: ImageID) {
+    guard let index = indices[image], images[index].rating != rating else { return }
+    images[index].rating = rating
+  }
+
+  /// Takes the Mac's copy of an image that is already loaded.
+  func replace(_ image: GalleryImage) {
+    guard let index = indices[image.id], images[index] != image else { return }
+    images[index] = image
+  }
+
+  func noteProjectGone() {
+    isProjectGone = true
   }
 
   // MARK: - Scrolling
@@ -226,8 +249,9 @@ final class GridModel {
   private func append(_ page: [GalleryImage]) {
     var fresh: [GalleryImage] = []
     fresh.reserveCapacity(page.count)
-    for image in page where indices[image.id] == nil {
+    for var image in page where indices[image.id] == nil {
       indices[image.id] = images.count + fresh.count
+      if let pending = ratings.pendingRating(for: image.id) { image.rating = pending }
       fresh.append(image)
     }
     images.append(contentsOf: fresh)
