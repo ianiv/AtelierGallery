@@ -3,7 +3,7 @@ import Foundation
 import Synchronization
 
 /// Serves `DemoServer` for requests to the demo host; every other request passes through untouched.
-nonisolated final class DemoURLProtocol: URLProtocol, @unchecked Sendable {
+nonisolated final class DemoURLProtocol: URLProtocol {
   private let work = Mutex<Task<Void, Never>?>(nil)
 
   override static func canInit(with request: URLRequest) -> Bool {
@@ -17,13 +17,12 @@ nonisolated final class DemoURLProtocol: URLProtocol, @unchecked Sendable {
   override func startLoading() {
     let request = request
     let server = DemoServer.shared
-    // URLProtocol is explicitly non-Sendable; this instance is only touched again through `client`, which is thread-safe.
-    nonisolated(unsafe) let loader = self
+    let loader = LoaderBox(loader: self)
     let task = Task {
       try? await Task.sleep(for: server.effectiveLatency)
       guard !Task.isCancelled else { return }
       let result = Result { () throws(URLError) in try server.respond(to: request) }
-      loader.deliver(result, for: request)
+      loader.loader.deliver(result, for: request)
     }
     work.withLock { $0 = task }
   }
@@ -53,5 +52,9 @@ nonisolated final class DemoURLProtocol: URLProtocol, @unchecked Sendable {
       client?.urlProtocolDidFinishLoading(self)
     }
   }
+}
+/// URLProtocol is explicitly non-Sendable, but a loading protocol may finish from any thread through its client.
+private nonisolated struct LoaderBox: @unchecked Sendable {
+  let loader: DemoURLProtocol
 }
 #endif

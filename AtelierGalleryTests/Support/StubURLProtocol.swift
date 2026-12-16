@@ -16,7 +16,7 @@ nonisolated struct StubResponse: Sendable {
 }
 
 /// Serves canned responses per host. Each test uses its own random host, so tests can run in parallel.
-nonisolated final class StubURLProtocol: URLProtocol, @unchecked Sendable {
+nonisolated final class StubURLProtocol: URLProtocol {
   typealias Handler = @Sendable (URLRequest) async throws -> StubResponse
 
   private struct Registration {
@@ -59,16 +59,15 @@ nonisolated final class StubURLProtocol: URLProtocol, @unchecked Sendable {
       client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
       return
     }
-    // URLProtocol is explicitly non-Sendable; this instance is only touched again through `client`, which is thread-safe.
-    nonisolated(unsafe) let loader = self
+    let loader = LoaderBox(loader: self)
     let task = Task {
       do {
         let response = try await handler(request)
         guard !Task.isCancelled else { return }
-        loader.deliver(response, for: request)
+        loader.loader.deliver(response, for: request)
       } catch {
         guard !Task.isCancelled else { return }
-        loader.client?.urlProtocol(loader, didFailWithError: (error as? URLError) ?? URLError(.unknown))
+        loader.loader.client?.urlProtocol(loader.loader, didFailWithError: (error as? URLError) ?? URLError(.unknown))
       }
     }
     work.withLock { $0 = task }
@@ -94,6 +93,11 @@ nonisolated final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     if !stub.body.isEmpty { client?.urlProtocol(self, didLoad: stub.body) }
     client?.urlProtocolDidFinishLoading(self)
   }
+}
+
+/// URLProtocol is explicitly non-Sendable, but a loading protocol may finish from any thread through its client.
+private nonisolated struct LoaderBox: @unchecked Sendable {
+  let loader: StubURLProtocol
 }
 
 /// A stubbed gallery server on a unique host, with a client and session wired to it.

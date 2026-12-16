@@ -27,6 +27,14 @@ targets:
       - path: AtelierGallery
         excludes:
           - "**/.gitkeep"
+    info:
+      path: AtelierGallery/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleURLName: ca.blogaholics.AtelierGallery.connect
+            CFBundleURLSchemes: [ateliergallery]
     preBuildScripts:
       - name: SwiftLint
         basedOnDependencyAnalysis: false
@@ -45,6 +53,9 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Atelier Gallery
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: Scan the pairing code shown in Atelier on your Mac.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Save full-resolution images from Atelier to your photo library.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: >-
           UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         # iPad multitasking requires every orientation.

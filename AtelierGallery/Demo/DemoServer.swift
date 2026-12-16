@@ -155,7 +155,7 @@ nonisolated struct DemoServer: Sendable {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     format.opaque = true
-    let hue = Double((index * 37) % 360) / 360
+    let hue = Double(((Int(image.id.rawValue) ?? index) * 37) % 360) / 360
     let top = UIColor(hue: hue, saturation: 0.55, brightness: 0.85, alpha: 1)
     let bottom = UIColor(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1), saturation: 0.7, brightness: 0.45, alpha: 1)
     return UIGraphicsImageRenderer(size: size, format: format).image { context in
