@@ -7,6 +7,7 @@ struct StatusBanner: View {
   var message: String?
   var isRetrying = false
   let retry: () -> Void
+  var dismiss: (() -> Void)?
 
   var body: some View {
     HStack(spacing: 12) {
@@ -31,6 +32,14 @@ struct StatusBanner: View {
           .buttonStyle(.borderless)
           .accessibilityIdentifier("banner.retry")
       }
+      if let dismiss {
+        Button("Dismiss", systemImage: "xmark", action: dismiss)
+          .labelStyle(.iconOnly)
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(.secondary)
+          .buttonStyle(.borderless)
+          .accessibilityIdentifier("banner.dismiss")
+      }
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
@@ -44,12 +53,13 @@ struct StatusBanner: View {
 
 extension StatusBanner {
   /// A rating the Mac didn't save. The image is back at its previous rating; Retry sends the new one again.
-  init(ratingFailure failure: RatingEditor.Failure, retry: @escaping () -> Void) {
+  init(ratingFailure failure: RatingEditor.Failure, retry: @escaping () -> Void, dismiss: @escaping () -> Void) {
     self.init(
       error: failure.error,
       title: "Rating Not Saved",
       message: "\(failure.error.title). \(failure.error.recovery)",
-      retry: retry
+      retry: retry,
+      dismiss: dismiss
     )
   }
 }

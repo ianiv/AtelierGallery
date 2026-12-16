@@ -24,7 +24,7 @@ struct GridView: View {
           StatusBanner(error: bannerError, isRetrying: model.isLoadingPage) { model.retry() }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if let failure = model.ratings.failure {
-          StatusBanner(ratingFailure: failure) { model.ratings.retry() }
+          StatusBanner(ratingFailure: failure, retry: { model.ratings.retry() }, dismiss: { model.ratings.dismissFailure() })
             .accessibilityIdentifier("rating.error")
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }

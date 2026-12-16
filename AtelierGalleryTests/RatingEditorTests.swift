@@ -373,3 +373,87 @@ struct RatingEditorTests {
     #expect(RatingEditor.next(current: current, tapped: tapped) == expected)
   }
 }
+
+extension RatingEditorTests {
+  @Test func aBusyMacWithoutRetryAfterGetsTheRatingAgainAfterASecond() async {
+    let server = FakeRatingServer(outcomes: [GalleryError.busy(retryAfter: nil)])
+    let model = await model(server)
+    model.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    await clock.waitForSleepers()
+    clock.advance(by: .milliseconds(999))
+    for _ in 0..<20 { await Task.yield() }
+    #expect(server.writes.count == 1, "Waits a second")
+    clock.advance(by: .milliseconds(1))
+    await wait { model.ratings.pendingRating(for: first) == nil }
+    #expect(server.ratings == [4, 4])
+    #expect(model.ratings.failure == nil)
+  }
+
+  @Test func aChangeMadeWhileABusyWriteWasOutIsStillResentOnce() async {
+    let busy = GalleryError.busy(retryAfter: nil)
+    let server = FakeRatingServer(outcomes: [busy, busy], holds: true)
+    let model = await model(server)
+    model.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    await wait { server.waiting == 1 }
+    model.ratings.set(5, for: first)
+    server.stopHolding()
+    server.release()
+    for _ in 0..<20 { await Task.yield() }
+    #expect(model.ratings.pendingRating(for: first) == 5)
+    await settle(server, writes: 2)
+    #expect(server.ratings == [4, 5])
+    await clock.waitForSleepers()
+    clock.advance(by: RatingEditor.busyWaitWithoutRetryAfter)
+    await wait { model.ratings.pendingRating(for: first) == nil }
+    #expect(server.ratings == [4, 5, 5])
+    #expect(rating(model, first) == 5)
+    #expect(model.ratings.failure == nil)
+  }
+
+  @Test func aChangeMadeWhileACutOffWriteWasOutIsStillResumed() async {
+    let server = FakeRatingServer(outcomes: [CancellationError(), CancellationError()], holds: true)
+    let model = await model(server)
+    model.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    await wait { server.waiting == 1 }
+    model.ratings.set(5, for: first)
+    server.stopHolding()
+    server.release()
+    for _ in 0..<20 { await Task.yield() }
+    #expect(model.ratings.pendingRating(for: first) == 5)
+    await settle(server, writes: 2)
+    await wait { model.ratings.pendingRating(for: first) == nil }
+    #expect(server.ratings == [4, 5, 5])
+    #expect(rating(model, first) == 5)
+  }
+
+  @Test func retryOnlyHidesAFailureForAnImageTheGridNoLongerHas() async {
+    let server = FakeRatingServer(outcomes: [GalleryError.forbidden])
+    let editor = editor(server)
+    let model = await model(server, editor: editor)
+    model.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    await wait { editor.failure != nil }
+
+    let emptied = await self.model(server, project: FakeProject(count: 0), editor: editor)
+    #expect(emptied.ratings === editor)
+    editor.retry()
+    #expect(editor.failure == nil)
+    #expect(!editor.hasUnsavedChanges)
+    #expect(clock.sleeperCount == 0)
+    #expect(server.writes.count == 1)
+  }
+
+  @Test func aFailureCanBeDismissed() async {
+    let server = FakeRatingServer(outcomes: [GalleryError.forbidden])
+    let model = await model(server)
+    model.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    await wait { model.ratings.failure != nil }
+    model.ratings.dismissFailure()
+    #expect(model.ratings.failure == nil)
+    #expect(rating(model, first) == 0)
+  }
+}

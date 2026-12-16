@@ -9,7 +9,7 @@ import Observation
 /// refuses, the image goes back to the last rating the Mac confirmed.
 ///
 /// `GridModels` keeps an editor for as long as the project is open or a change in it is unsaved, so a grid that is
-/// opened again sees the changes still on their way.
+/// opened again sees the changes still on their way, but not the banner of a failure it didn't show.
 @Observable
 final class RatingEditor {
   typealias Writer = @Sendable (_ image: ImageID, _ rating: Int) async throws -> GalleryImage
@@ -37,6 +37,8 @@ final class RatingEditor {
   @ObservationIgnored weak var grid: GridModel?
 
   /// Whether the app is in the foreground. A change cut off in the background is sent again when this turns true.
+  /// Each iPad window has its own editors, so with several windows a cut-off change is sent again when its own
+  /// window becomes active.
   @ObservationIgnored var isSceneActive = true {
     didSet {
       if isSceneActive, !oldValue { resumeCutOffChanges() }
@@ -45,6 +47,9 @@ final class RatingEditor {
 
   /// Whether a change is waiting or on its way to the Mac.
   var hasUnsavedChanges: Bool { !edits.isEmpty }
+
+  /// Called whenever the last unsaved change is settled, saved or not.
+  @ObservationIgnored var onSettled: (() -> Void)?
 
   private struct Edit {
     /// What the Mac last said the rating is.
@@ -57,7 +62,11 @@ final class RatingEditor {
     var resumesOnActive = false
   }
 
-  @ObservationIgnored private var edits: [ImageID: Edit] = [:]
+  @ObservationIgnored private var edits: [ImageID: Edit] = [:] {
+    didSet {
+      if edits.isEmpty { onSettled?() }
+    }
+  }
   @ObservationIgnored private let write: Writer
   @ObservationIgnored private let runInBackground: BackgroundRunner
   @ObservationIgnored private let clock: any Clock<Duration>
@@ -96,9 +105,18 @@ final class RatingEditor {
     if failure != nil { failure = nil }
   }
 
+  /// Sends the rating that failed again, or only hides the failure when the grid no longer has its image.
   func retry() {
     guard let failure else { return }
+    guard grid?.image(withID: failure.image) != nil else {
+      self.failure = nil
+      return
+    }
     set(failure.attempted, for: failure.image)
+  }
+
+  func dismissFailure() {
+    if failure != nil { failure = nil }
   }
 
   // MARK: - Private
@@ -157,13 +175,18 @@ final class RatingEditor {
         send(image)
       }
     case .failure(let error as GalleryError) where !edit.wasResentAfterBusy && Self.busyWait(for: error) != nil:
-      edit.wasResentAfterBusy = true
-      if edit.debounce == nil { edit.debounce = scheduleSend(of: image, after: Self.busyWait(for: error)) }
+      if edit.debounce == nil {
+        edit.wasResentAfterBusy = true
+        edit.debounce = scheduleSend(of: image, after: Self.busyWait(for: error))
+      }
       edits[image] = edit
     case .failure(is CancellationError) where !edit.wasResumedAfterCutOff:
-      // Nothing here cancels a write, so this is the system ending the app's background time.
-      edit.wasResumedAfterCutOff = true
-      edit.resumesOnActive = !isSceneActive
+      // Nothing here cancels a write, so this is the system ending the app's background time. A newer change
+      // waiting for its debounce is sent anyway.
+      if edit.debounce == nil {
+        edit.wasResumedAfterCutOff = true
+        edit.resumesOnActive = !isSceneActive
+      }
       edits[image] = edit
       if isSceneActive { send(image) }
     case .failure(is CancellationError):

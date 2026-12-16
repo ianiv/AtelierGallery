@@ -47,9 +47,12 @@ struct ViewerView: View {
               .transition(.move(edge: .bottom).combined(with: .opacity))
           }
           if canRate, let failure = model.grid.ratings.failure {
-            StatusBanner(ratingFailure: failure) { model.grid.ratings.retry() }
-              .accessibilityIdentifier("rating.error")
-              .transition(.move(edge: .bottom).combined(with: .opacity))
+            StatusBanner(
+              ratingFailure: failure, retry: { model.grid.ratings.retry() },
+              dismiss: { model.grid.ratings.dismissFailure() }
+            )
+            .accessibilityIdentifier("rating.error")
+            .transition(.move(edge: .bottom).combined(with: .opacity))
           }
           if let current = model.current, let error = currentDownload?.error, share.isIdle {
             StatusBanner(error: error) {

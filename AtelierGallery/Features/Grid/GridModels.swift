@@ -1,7 +1,9 @@
 import Foundation
 
 /// Keeps one `GridModel` per open project, so the viewer pages through the same list the grid shows, and one
-/// `RatingEditor` per project for as long as a change in it is unsaved, so a grid opened again shows the change.
+/// `RatingEditor` per project for as long as the project is open or a change in it is unsaved, so a grid opened again
+/// shows the change. A left project's editor goes as soon as its last change is settled, and a grid opened again never
+/// shows a failure from before.
 final class GridModels {
   private var models: [ProjectID: GridModel] = [:]
   private var editors: [ProjectID: RatingEditor] = [:]
@@ -20,25 +22,46 @@ final class GridModels {
       editors = [:]
       contextID = ObjectIdentifier(context)
     }
+    let client = context.client
+    return model(
+      for: project,
+      makeModel: { GridModel(project: project, context: context, ratings: $0) },
+      makeEditor: { RatingEditor { image, rating in try await client.setRating(rating, for: image, in: project) } }
+    )
+  }
+
+  func model(
+    for project: ProjectID,
+    makeModel: (RatingEditor) -> GridModel,
+    makeEditor: () -> RatingEditor
+  ) -> GridModel {
     if let model = models[project] { return model }
-    let model = GridModel(project: project, context: context, ratings: editor(for: project, context: context))
+    let model = makeModel(editor(for: project, make: makeEditor))
     models[project] = model
     return model
   }
 
-  /// Drops the models of projects no longer on the navigation stack, and their editors once nothing is unsaved.
+  /// Drops the models of projects no longer on the navigation stack, and their editors unless a change is unsaved.
   func keep(only projects: Set<ProjectID>) {
     models = models.filter { projects.contains($0.key) }
-    editors = editors.filter { projects.contains($0.key) || $0.value.hasUnsavedChanges || $0.value.failure != nil }
+    editors = editors.filter { projects.contains($0.key) || $0.value.hasUnsavedChanges }
   }
 
-  private func editor(for project: ProjectID, context: GalleryContext) -> RatingEditor {
-    if let editor = editors[project] { return editor }
-    let client = context.client
-    let editor = RatingEditor { image, rating in try await client.setRating(rating, for: image, in: project) }
+  private func editor(for project: ProjectID, make: () -> RatingEditor) -> RatingEditor {
+    if let editor = editors[project] {
+      editor.dismissFailure()
+      return editor
+    }
+    let editor = make()
     editor.isSceneActive = isSceneActive
+    editor.onSettled = { [weak self] in self?.dropEditorIfLeft(project) }
     editors[project] = editor
     return editor
+  }
+
+  private func dropEditorIfLeft(_ project: ProjectID) {
+    guard models[project] == nil, editors[project]?.hasUnsavedChanges == false else { return }
+    editors[project] = nil
   }
 }
 
