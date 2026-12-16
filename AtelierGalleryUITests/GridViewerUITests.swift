@@ -94,7 +94,7 @@ final class GridViewerUITests: XCTestCase {
     sleep(2)
     save("viewer-chrome")
     XCTAssertTrue(app.buttons["viewer.info"].exists)
-    XCTAssertFalse(app.buttons["viewer.share"].isEnabled)
+    XCTAssertTrue(app.buttons["viewer.share"].isEnabled)
 
     page.tap()
     sleep(2)

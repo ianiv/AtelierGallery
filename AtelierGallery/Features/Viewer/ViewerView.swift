@@ -9,6 +9,8 @@ struct ViewerView: View {
   @Environment(AppModel.self) private var app
   @State private var modelBox = LazyBox<ViewerModel>()
   @State private var safeArea = EdgeInsets()
+  /// Set by Try Again after an original failed; the view fetches it for as long as the viewer is open.
+  @State private var originalRequest: OriginalKey?
 
   private var model: ViewerModel {
     modelBox { ViewerModel(grid: grid, start: start) }
@@ -24,11 +26,26 @@ struct ViewerView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbarVisibility(model.isChromeHidden ? .hidden : .visible, for: .navigationBar)
       .persistentSystemOverlays(model.isChromeHidden ? .hidden : .automatic)
+      .overlay(alignment: .top) {
+        if let current = model.current, let download = currentDownload, download.isActive {
+          OriginalDownloadStatus(download: download, isPoster: current.isVideo)
+            .padding(.top, 8)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+      }
+      .animation(.smooth, value: currentDownload?.isActive ?? false)
       .overlay(alignment: .bottom) {
         VStack(spacing: 0) {
           if let pageError = model.pageError {
             StatusBanner(error: pageError, isRetrying: model.grid.isLoadingPage) { model.grid.retry() }
               .transition(.move(edge: .bottom).combined(with: .opacity))
+          }
+          if let current = model.current, let error = currentDownload?.error {
+            StatusBanner(error: error) {
+              originalRequest = OriginalKey(project: model.grid.project, image: current.id)
+            }
+            .accessibilityIdentifier("viewer.originalError")
+            .transition(.move(edge: .bottom).combined(with: .opacity))
           }
           if !model.isChromeHidden, model.current != nil {
             controls
@@ -36,6 +53,7 @@ struct ViewerView: View {
           }
         }
         .animation(.smooth, value: model.pageError)
+        .animation(.smooth, value: currentDownload?.error)
       }
       .inspector(isPresented: $model.isShowingInfo) {
         Group {
@@ -50,9 +68,23 @@ struct ViewerView: View {
       }
       .navigationTransition(.zoom(sourceID: model.currentID ?? model.start, in: zoomNamespace))
       .task(id: model.startAttempt) { await model.resolveStart() }
-      .onChange(of: model.currentID, initial: true) { model.currentChanged() }
+      .onChange(of: model.currentID, initial: true) { previous, _ in
+        if let previous, previous != model.currentID {
+          context.originals.downloads.download(for: previous, in: model.grid.project).dismissError()
+        }
+        model.currentChanged()
+      }
+      .task(id: originalRequest) {
+        guard let originalRequest else { return }
+        context.originals.downloads.download(for: originalRequest).dismissError()
+        _ = try? await context.originals.file(for: originalRequest.image, in: originalRequest.project)
+        if self.originalRequest == originalRequest { self.originalRequest = nil }
+      }
       .onChange(of: model.isChromeHidden) { _, hidden in app.hidesStatusBar = hidden }
-      .onDisappear { app.hidesStatusBar = false }
+      .onDisappear {
+        app.hidesStatusBar = false
+        currentDownload?.dismissError()
+      }
   }
 
   @ViewBuilder
@@ -113,9 +145,10 @@ struct ViewerView: View {
   private var controls: some View {
     GlassEffectContainer(spacing: 16) {
       HStack(spacing: 16) {
-        Button("Share", systemImage: "square.and.arrow.up") {}
-          .disabled(true)
-          .accessibilityIdentifier("viewer.share")
+        if let current = model.current {
+          ShareControl(image: current, project: model.grid.project, context: context)
+            .id(current.id)
+        }
         Spacer(minLength: 0)
         if let current = model.current, current.isVideo {
           Label(videoLabel(current), systemImage: "video")
@@ -139,6 +172,10 @@ struct ViewerView: View {
     }
     .padding(.horizontal, 20)
     .padding(.bottom, 8)
+  }
+
+  private var currentDownload: OriginalDownload? {
+    model.currentID.map { context.originals.downloads.download(for: $0, in: model.grid.project) }
   }
 
   private func videoLabel(_ image: GalleryImage) -> String {

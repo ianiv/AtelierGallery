@@ -13,6 +13,13 @@ nonisolated struct ProjectID: RawRepresentable, Hashable, Codable, Sendable, Cus
   }
 
   var description: String { rawValue }
+
+  /// The project's name, decoded from the id.
+  var name: String? {
+    var base64 = rawValue.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
+    return Data(base64Encoded: base64).flatMap { String(data: $0, encoding: .utf8) }
+  }
 }
 
 /// An image's gallery id: Atelier's tensor id as a decimal string. Unique only within its project.

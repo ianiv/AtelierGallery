@@ -74,7 +74,7 @@ struct ViewerPage: View {
       }
     }
     .overlay(alignment: .topTrailing) {
-      if let upgradeProgress {
+      if let upgradeProgress, !isStoreDownloadVisible {
         UpgradeProgressRing(progress: upgradeProgress)
           .padding(.top, safeArea.top + 12)
           .padding(.trailing, safeArea.trailing + 16)
@@ -94,6 +94,11 @@ struct ViewerPage: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("viewer.page.\(image.id.rawValue)")
+  }
+
+  /// The viewer shows a store download in its own status capsule, so the ring would repeat it.
+  private var isStoreDownloadVisible: Bool {
+    context.originals.downloads.download(for: image.id, in: project).isActive
   }
 
   private func loadLarge() async {
