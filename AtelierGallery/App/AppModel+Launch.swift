@@ -24,7 +24,7 @@ extension AppModel {
     let defaults = UserDefaults(suiteName: demoDefaultsSuite) ?? .standard
     if options.reset { defaults.removePersistentDomain(forName: demoDefaultsSuite) }
     let connection = ConnectionStore(defaults: defaults, secrets: InMemorySecretStore())
-    if options.route != .connect { try? connection.pair(DemoFixtures.pairingLink) }
+    if options.route != .connect { _ = try? connection.pair(DemoFixtures.pairingLink) }
     let model = AppModel(connection: connection)
     model.apply(options.route)
     return model
