@@ -31,12 +31,19 @@ nonisolated final class ManualClock: Clock, Sendable {
     let id = UUID()
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-        let resumeNow = state.withLock { state -> Bool in
-          if deadline <= state.now { return true }
+        // The cancellation handler may already have run and found nothing to resume, so a cancelled task must not
+        // register. Checking under the lock orders this against the handler's removal.
+        let outcome = state.withLock { state -> Result<Bool, CancellationError> in
+          if Task.isCancelled { return .failure(CancellationError()) }
+          if deadline <= state.now { return .success(true) }
           state.sleepers[id] = Sleeper(deadline: deadline, continuation: continuation)
-          return false
+          return .success(false)
         }
-        if resumeNow { continuation.resume() }
+        switch outcome {
+        case .failure(let error): continuation.resume(throwing: error)
+        case .success(true): continuation.resume()
+        case .success(false): break
+        }
       }
     } onCancel: {
       let sleeper = state.withLock { $0.sleepers.removeValue(forKey: id) }

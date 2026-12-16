@@ -73,3 +73,15 @@ struct ViewerSizingTests {
     #expect(ViewerSizing.maxPixel(for: CGSize(width: 874, height: 402)) == 3072)
   }
 }
+
+struct ManualClockTests {
+  @Test func aSleepCancelledBeforeItStartsThrows() async {
+    let clock = ManualClock()
+    let sleep = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      try await clock.sleep(for: .seconds(1))
+    }
+    await #expect(throws: CancellationError.self) { try await sleep.value }
+    #expect(clock.sleeperCount == 0)
+  }
+}
