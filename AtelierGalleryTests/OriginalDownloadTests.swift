@@ -32,6 +32,30 @@ struct OriginalDownloadTests {
     #expect(server.requests.first?.url?.path() == "/gallery/v1/projects/Q2Fmw6k/images/3/original")
   }
 
+  @Test func reportsProgressWhileDownloading() async throws {
+    let png = Data((0..<(256 * 1024)).map { UInt8(truncatingIfNeeded: $0) })
+    let fractions = Mutex<[Double]>([])
+    let hasPartialProgress: @Sendable () -> Bool = {
+      fractions.withLock { $0.contains { $0 > 0 && $0 < 1 } }
+    }
+    let server = StubServer { _ in
+      var response = StubResponse(status: 200, headers: ["Content-Type": "image/png"], body: png)
+      response.chunkSize = 64 * 1024
+      response.betweenChunks = {
+        for _ in 0..<500 where !hasPartialProgress() {
+          try? await Task.sleep(for: .milliseconds(10))
+        }
+      }
+      return response
+    }
+    let file = try await server.client.downloadOriginal(ImageID("3"), in: ProjectID("eA"), into: directory) { value in
+      fractions.withLock { $0.append(value) }
+    }
+    #expect(try Data(contentsOf: file.url) == png)
+    #expect(hasPartialProgress())
+    #expect(fractions.withLock { $0.last } == 1)
+  }
+
   @Test func marksVideoPostersAndFallsBackToTheImageID() async throws {
     let server = StubServer { _ in
       StubResponse(status: 200, headers: ["Content-Type": "image/png", "X-Atelier-Poster": "1"], body: Data([1, 2, 3]))

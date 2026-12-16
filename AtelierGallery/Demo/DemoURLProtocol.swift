@@ -53,6 +53,7 @@ nonisolated final class DemoURLProtocol: URLProtocol {
     }
   }
 }
+
 /// URLProtocol is explicitly non-Sendable, but a loading protocol may finish from any thread through its client.
 private nonisolated struct LoaderBox: @unchecked Sendable {
   let loader: DemoURLProtocol

@@ -93,6 +93,20 @@ struct PairingLinkTests {
     #expect(throws: PairingError.invalidToken) { try PairingLink(manualHost: "a.ts.net", token: "has space") }
   }
 
+  @Test func descriptionsNeverContainTheToken() {
+    let link = PairingLink(name: "Studio", baseURL: URL(string: "https://studio.ts.net/gallery/v1")!, token: "secret-token")
+    let request = ConnectRequest(link: link)
+    for value in [link as Any, request as Any] {
+      var dumped = ""
+      dump(value, to: &dumped)
+      #expect(!dumped.contains("secret-token"))
+      #expect(!String(describing: value).contains("secret-token"))
+      #expect(!String(reflecting: value).contains("secret-token"))
+      #expect(!"\(value)".contains("secret-token"))
+    }
+    #expect(link.description.contains("studio.ts.net"))
+  }
+
   @Test func demoPairingURLRoundTrips() throws {
     let link = try PairingLink(url: DemoFixtures.pairingURL)
     #expect(link == DemoFixtures.pairingLink)

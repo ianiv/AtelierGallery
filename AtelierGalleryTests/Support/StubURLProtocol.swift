@@ -7,6 +7,9 @@ nonisolated struct StubResponse: Sendable {
   var status: Int
   var headers: [String: String] = [:]
   var body = Data()
+  /// When set, the body is sent in pieces of this many bytes, awaiting `betweenChunks` after each piece but the last.
+  var chunkSize: Int?
+  var betweenChunks: (@Sendable () async -> Void)?
 
   static func json(_ text: String, status: Int = 200, headers: [String: String] = [:]) -> StubResponse {
     var headers = headers
@@ -64,7 +67,7 @@ nonisolated final class StubURLProtocol: URLProtocol {
       do {
         let response = try await handler(request)
         guard !Task.isCancelled else { return }
-        loader.loader.deliver(response, for: request)
+        await loader.loader.deliver(response, for: request)
       } catch {
         guard !Task.isCancelled else { return }
         loader.loader.client?.urlProtocol(loader.loader, didFailWithError: (error as? URLError) ?? URLError(.unknown))
@@ -80,7 +83,7 @@ nonisolated final class StubURLProtocol: URLProtocol {
     }
   }
 
-  private func deliver(_ stub: StubResponse, for request: URLRequest) {
+  private func deliver(_ stub: StubResponse, for request: URLRequest) async {
     var headers = stub.headers
     headers["Content-Length"] = String(stub.body.count)
     guard let url = request.url,
@@ -90,7 +93,16 @@ nonisolated final class StubURLProtocol: URLProtocol {
       client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
     }
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    if !stub.body.isEmpty { client?.urlProtocol(self, didLoad: stub.body) }
+    var remaining = stub.body[...]
+    while !remaining.isEmpty {
+      let chunk = remaining.prefix(stub.chunkSize ?? remaining.count)
+      remaining = remaining.dropFirst(chunk.count)
+      client?.urlProtocol(self, didLoad: Data(chunk))
+      if !remaining.isEmpty, let betweenChunks = stub.betweenChunks {
+        await betweenChunks()
+        guard !Task.isCancelled else { return }
+      }
+    }
     client?.urlProtocolDidFinishLoading(self)
   }
 }

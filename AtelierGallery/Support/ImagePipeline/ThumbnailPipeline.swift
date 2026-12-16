@@ -86,6 +86,11 @@ actor ThumbnailPipeline {
     await disk.trim(toBytes: limit)
   }
 
+  /// How many callers share the load in flight for `key` at `maxPixel`'s bucket; 0 when there is none.
+  func waiterCount(for key: ThumbnailKey, maxPixel: Int) -> Int {
+    flights[FlightKey(key: key, bucket: PixelBucket.bucket(for: maxPixel))]?.waiters ?? 0
+  }
+
   // MARK: - Private
 
   private func startFlight(_ flightKey: FlightKey) -> Flight {

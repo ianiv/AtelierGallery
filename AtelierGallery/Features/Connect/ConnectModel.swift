@@ -46,6 +46,12 @@ nonisolated struct ConnectRequest: Hashable, Sendable {
   let link: PairingLink
 }
 
+nonisolated extension ConnectRequest: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  var description: String { "ConnectRequest(\(id.uuidString), link: \(link))" }
+  var debugDescription: String { description }
+  var customMirror: Mirror { Mirror(self, children: ["id": id, "link": link]) }
+}
+
 /// Verifies a pairing against its Mac with /info before anything is saved.
 @Observable
 final class ConnectModel {

@@ -38,6 +38,7 @@ nonisolated enum PairingError: Error, Hashable, Sendable {
 }
 
 /// What it takes to pair with a Mac: from a scanned or opened `ateliergallery://connect` link, or typed in by hand.
+/// Its descriptions and mirror never include the token.
 nonisolated struct PairingLink: Hashable, Identifiable, Sendable {
   static let scheme = "ateliergallery"
   static let defaultBasePath = "/gallery/v1"
@@ -136,4 +137,10 @@ nonisolated struct PairingLink: Hashable, Identifiable, Sendable {
     else { throw .invalidToken }
     return trimmed
   }
+}
+
+nonisolated extension PairingLink: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  var description: String { "PairingLink(\(name), \(baseURL.absoluteString), token: <redacted>)" }
+  var debugDescription: String { description }
+  var customMirror: Mirror { Mirror(self, children: ["name": name, "baseURL": baseURL]) }
 }
