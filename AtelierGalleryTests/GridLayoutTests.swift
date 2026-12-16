@@ -31,5 +31,8 @@ struct GridLayoutTests {
     #expect(spec.size == .small)
     #expect(spec.maxPixel == 768)
     #expect(GridLayout(width: 402, preferredColumns: 2).thumbnailSpec(scale: 3).size == .large)
+    #expect(GridLayout(width: 440, preferredColumns: 3).thumbnailSpec(scale: 3).size == .small)
+    #expect(GridThumbnailSpec(cellPixels: 440).size == ThumbnailKey.size(forPixels: 440))
+    #expect(GridThumbnailSpec(cellPixels: 441).size == ThumbnailKey.size(forPixels: 441))
   }
 }

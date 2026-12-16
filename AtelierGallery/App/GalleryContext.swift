@@ -35,6 +35,10 @@ nonisolated final class GalleryContext: Sendable {
     ThumbnailKey(serverID: serverID, project: project, image: image, maxPixel: maxPixel)
   }
 
+  func thumbnailKey(_ image: ImageID, in project: ProjectID, size: ThumbnailSize) -> ThumbnailKey {
+    ThumbnailKey(serverID: serverID, project: project, image: image, size: size)
+  }
+
   var originalsDirectory: URL { CacheLocations.originals(for: serverID, root: cacheRoot) }
   var listingsDirectory: URL { CacheLocations.listings(for: serverID, root: cacheRoot) }
 }

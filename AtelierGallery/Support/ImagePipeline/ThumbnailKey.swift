@@ -7,9 +7,13 @@ nonisolated struct ThumbnailKey: Hashable, Sendable {
   let image: ImageID
   let size: ThumbnailSize
 
-  /// Chooses the server size for a cell that needs `maxPixel` pixels on its longer side.
-  static func size(forPixels maxPixel: Int) -> ThumbnailSize {
-    maxPixel <= 400 ? .small : .large
+  /// Small thumbnails are about 384 px on their short side; a little upscaling beyond that isn't noticeable.
+  /// 440 keeps three columns of a Pro Max phone on small thumbnails.
+  static let smallLimit = 440
+
+  /// Chooses the server size for a cell that needs `pixels` pixels on its side.
+  static func size(forPixels pixels: Int) -> ThumbnailSize {
+    pixels <= smallLimit ? .small : .large
   }
 
   init(serverID: UUID, project: ProjectID, image: ImageID, size: ThumbnailSize) {

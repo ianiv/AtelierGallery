@@ -34,21 +34,12 @@ nonisolated struct GridLayout: Hashable, Sendable {
 
 /// Which server thumbnail a grid cell shows, and how large it is decoded.
 nonisolated struct GridThumbnailSpec: Hashable, Sendable {
-  /// Small thumbnails are about 384 px on their short side; a little upscaling beyond that isn't noticeable.
-  static let smallLimit = 440
-
   let size: ThumbnailSize
   let maxPixel: Int
 
   /// `maxPixel` covers a 2:3 image filling the square cell, so portrait and landscape images stay sharp.
   init(cellPixels: Int) {
-    size = cellPixels <= Self.smallLimit ? .small : .large
+    size = ThumbnailKey.size(forPixels: cellPixels)
     maxPixel = PixelBucket.bucket(for: Int((Double(max(cellPixels, 1)) * 1.5).rounded(.up)))
-  }
-}
-
-extension GalleryContext {
-  nonisolated func thumbnailKey(_ image: ImageID, in project: ProjectID, size: ThumbnailSize) -> ThumbnailKey {
-    ThumbnailKey(serverID: serverID, project: project, image: image, size: size)
   }
 }

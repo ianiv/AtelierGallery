@@ -131,8 +131,8 @@ struct ThumbnailPipelineTests {
 
   @Test func sizeChoiceFollowsThePixelBudget() {
     #expect(ThumbnailKey.size(forPixels: 300) == .small)
-    #expect(ThumbnailKey.size(forPixels: 400) == .small)
-    #expect(ThumbnailKey.size(forPixels: 401) == .large)
+    #expect(ThumbnailKey.size(forPixels: 440) == .small)
+    #expect(ThumbnailKey.size(forPixels: 441) == .large)
     #expect(PixelBucket.bucket(for: 200) == 256)
     #expect(PixelBucket.bucket(for: 9_000) == 4096)
   }
