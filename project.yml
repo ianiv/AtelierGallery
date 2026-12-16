@@ -82,3 +82,26 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1,2"
 
+  # UI automation for performance checks and screenshots; kept out of the main scheme so Scripts/check.sh stays fast.
+  AtelierGalleryUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - AtelierGalleryUITests
+    dependencies:
+      - target: AtelierGallery
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
+schemes:
+  AtelierGalleryUITests:
+    build:
+      targets:
+        AtelierGallery: all
+        AtelierGalleryUITests: [test]
+    test:
+      targets:
+        - AtelierGalleryUITests

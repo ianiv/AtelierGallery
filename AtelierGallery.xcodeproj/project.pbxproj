@@ -74,6 +74,7 @@
 		D5E2ED5E0CAD27047C8776A5 /* ViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE6A5A823DA3E2AA9A7A7123 /* ViewerView.swift */; };
 		D89C592BAA6046E83005450E /* PairingConfirmationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51BB9F4BA71A5263118724F1 /* PairingConfirmationView.swift */; };
 		DC6041EAA3A6EF8A11C2A333 /* GalleryClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 934FF200800486212251204E /* GalleryClient.swift */; };
+		E200559EFB5015DFC7A4E40B /* GridViewerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EBCE32C4D03CEFF67A04717 /* GridViewerUITests.swift */; };
 		E86A1DACB6E257E05467C6C0 /* ProjectsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92ECA7C0AA2752C95D031F26 /* ProjectsModel.swift */; };
 		EB5BF9E2E59B042A650CD8BE /* ZoomableImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2874A68C6175275EA218E6 /* ZoomableImageView.swift */; };
 		EBA9CEB840BD92C775F98479 /* GalleryEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B08F07D03F166705FBFD52C /* GalleryEndpoint.swift */; };
@@ -84,6 +85,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		00086E55ECBE540B2C97D21F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 324C12AF2939DE674B73F3A3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5920823D22B3901CD7B05425;
+			remoteInfo = AtelierGallery;
+		};
 		EFA79455E451F16C882DF4E7 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 324C12AF2939DE674B73F3A3 /* Project object */;
@@ -105,6 +113,7 @@
 		1A563134776ECD8DD8B78BB9 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		1B3DAA609508F8937BEB9CFE /* ImageDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDecoder.swift; sourceTree = "<group>"; };
 		1D6B281839A85E58C686870D /* ProjectSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectSummary.swift; sourceTree = "<group>"; };
+		1EBCE32C4D03CEFF67A04717 /* GridViewerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridViewerUITests.swift; sourceTree = "<group>"; };
 		2497105D8CDCA8531B9F8A5F /* ThumbnailImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailImage.swift; sourceTree = "<group>"; };
 		249E60B913DAFDD031C66972 /* SecretStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretStore.swift; sourceTree = "<group>"; };
 		27BC768997AB7A6EB61F51FB /* ImageMemoryCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageMemoryCache.swift; sourceTree = "<group>"; };
@@ -117,6 +126,7 @@
 		48D0476B1543340B5CFDA442 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 		4B084DB83C7947057C3602BA /* GridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridView.swift; sourceTree = "<group>"; };
 		4CC23AB05F50D4640E762244 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4D1D77F2A5482D26D232F4DC /* AtelierGalleryUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AtelierGalleryUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		50E864905D95CFA6438FE4CC /* ConnectionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionStore.swift; sourceTree = "<group>"; };
 		51BB9F4BA71A5263118724F1 /* PairingConfirmationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingConfirmationView.swift; sourceTree = "<group>"; };
 		582C0A7D14503B96BEF92D6E /* GalleryError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryError.swift; sourceTree = "<group>"; };
@@ -300,6 +310,7 @@
 			children = (
 				02384F2F774280016298770D /* AtelierGallery */,
 				B316A972C150F03E6ACE556F /* AtelierGalleryTests */,
+				D7FFA065E0B4E1D8B18C60E1 /* AtelierGalleryUITests */,
 				F85E426CD6188D156373D4A4 /* Products */,
 			);
 			indentWidth = 2;
@@ -368,6 +379,14 @@
 			path = ImagePipeline;
 			sourceTree = "<group>";
 		};
+		D7FFA065E0B4E1D8B18C60E1 /* AtelierGalleryUITests */ = {
+			isa = PBXGroup;
+			children = (
+				1EBCE32C4D03CEFF67A04717 /* GridViewerUITests.swift */,
+			);
+			path = AtelierGalleryUITests;
+			sourceTree = "<group>";
+		};
 		D925D03155C454353174BA33 /* Connect */ = {
 			isa = PBXGroup;
 			children = (
@@ -392,6 +411,7 @@
 			children = (
 				884569906B1FD6F0CF65A615 /* AtelierGallery.app */,
 				FB0861A1CEFC8BDB77660DB1 /* AtelierGalleryTests.xctest */,
+				4D1D77F2A5482D26D232F4DC /* AtelierGalleryUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -407,6 +427,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		2647A8502930C76DDF5365B8 /* AtelierGalleryUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D66E7F5BF8ACED3E8544E49A /* Build configuration list for PBXNativeTarget "AtelierGalleryUITests" */;
+			buildPhases = (
+				933E8677B8F1B8D952D333D2 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8C0E79CBA0F82B71CED33937 /* PBXTargetDependency */,
+			);
+			name = AtelierGalleryUITests;
+			packageProductDependencies = (
+			);
+			productName = AtelierGalleryUITests;
+			productReference = 4D1D77F2A5482D26D232F4DC /* AtelierGalleryUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		5920823D22B3901CD7B05425 /* AtelierGallery */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E22BBA3E054F25286A12E8E5 /* Build configuration list for PBXNativeTarget "AtelierGallery" */;
@@ -453,6 +491,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					2647A8502930C76DDF5365B8 = {
+						DevelopmentTeam = 7EN8DG9MKN;
+						TestTargetID = 5920823D22B3901CD7B05425;
+					};
 					5920823D22B3901CD7B05425 = {
 						DevelopmentTeam = 7EN8DG9MKN;
 						ProvisioningStyle = Automatic;
@@ -478,6 +520,7 @@
 			targets = (
 				5920823D22B3901CD7B05425 /* AtelierGallery */,
 				6C4DAC822D3DE1DC00331D7E /* AtelierGalleryTests */,
+				2647A8502930C76DDF5365B8 /* AtelierGalleryUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -603,6 +646,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		933E8677B8F1B8D952D333D2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E200559EFB5015DFC7A4E40B /* GridViewerUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -610,6 +661,11 @@
 			isa = PBXTargetDependency;
 			target = 5920823D22B3901CD7B05425 /* AtelierGallery */;
 			targetProxy = EFA79455E451F16C882DF4E7 /* PBXContainerItemProxy */;
+		};
+		8C0E79CBA0F82B71CED33937 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5920823D22B3901CD7B05425 /* AtelierGallery */;
+			targetProxy = 00086E55ECBE540B2C97D21F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -717,6 +773,24 @@
 			};
 			name = Debug;
 		};
+		CCF3B866F4C7248B68038398 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ca.blogaholics.AtelierGalleryUITests;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AtelierGallery;
+			};
+			name = Release;
+		};
 		E6435ED774F28335D7B41261 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -807,6 +881,24 @@
 			};
 			name = Release;
 		};
+		FA3C1AB7C3B588E776166B40 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ca.blogaholics.AtelierGalleryUITests;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AtelierGallery;
+			};
+			name = Debug;
+		};
 		FDFDA1C1CC51AF6BC77735C7 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -843,6 +935,15 @@
 			buildConfigurations = (
 				2659AA8A220CD6609656A010 /* Debug */,
 				826B40E212BDF7C78028DC78 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D66E7F5BF8ACED3E8544E49A /* Build configuration list for PBXNativeTarget "AtelierGalleryUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FA3C1AB7C3B588E776166B40 /* Debug */,
+				CCF3B866F4C7248B68038398 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
