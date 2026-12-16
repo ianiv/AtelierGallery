@@ -21,6 +21,7 @@ struct RootView: View {
         .onChange(of: model.path) { _, path in
           grids.keep(only: Set(path.map(\.projectID)))
         }
+        .onChange(of: scenePhase, initial: true) { grids.isSceneActive = scenePhase == .active }
         .task(id: ObjectIdentifier(context)) {
           async let verified: Void = model.verifyIfNeeded()
           async let purged: Void = model.connection.purgeStaleCaches()

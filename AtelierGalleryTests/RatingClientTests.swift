@@ -57,5 +57,7 @@ struct RatingClientTests {
     await expectError(.busy(retryAfter: .seconds(1))) { _ = try await loading.client.setRating(3, for: image, in: project) }
     let bad = StubServer { _ in .json(Fixtures.error("bad_request", "rating must be 0...5"), status: 400) }
     await expectError(.badRequest("rating must be 0...5")) { _ = try await bad.client.setRating(3, for: image, in: project) }
+    let tooLarge = StubServer { _ in StubResponse(status: 413) }
+    await expectError(.server(status: 413, message: "")) { _ = try await tooLarge.client.setRating(3, for: image, in: project) }
   }
 }

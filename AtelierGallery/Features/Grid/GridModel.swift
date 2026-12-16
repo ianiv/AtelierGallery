@@ -61,7 +61,7 @@ final class GridModel {
     ratings.grid = self
   }
 
-  convenience init(project: ProjectID, context: GalleryContext) {
+  convenience init(project: ProjectID, context: GalleryContext, ratings: RatingEditor) {
     let client = context.client
     let pipeline = context.thumbnails
     self.init(
@@ -74,7 +74,7 @@ final class GridModel {
       cancelPrefetches: {
         Task { await pipeline.cancelPrefetches() }
       },
-      ratings: RatingEditor { image, rating in try await client.setRating(rating, for: image, in: project) }
+      ratings: ratings
     )
   }
 

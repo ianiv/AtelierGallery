@@ -16,7 +16,15 @@ nonisolated final class FakeRatingServer: Sendable {
 
   private let state = Mutex(State())
 
-  init(outcomes: [(any Error)?] = [], holds: Bool = false) {
+  /// What the Mac answers with, given the image at the sent rating.
+  private let answer: @Sendable (GalleryImage) -> GalleryImage
+
+  init(
+    outcomes: [(any Error)?] = [],
+    holds: Bool = false,
+    answer: @escaping @Sendable (GalleryImage) -> GalleryImage = { $0 }
+  ) {
+    self.answer = answer
     state.withLock {
       $0.outcomes = outcomes
       $0.holds = holds
@@ -40,7 +48,7 @@ nonisolated final class FakeRatingServer: Sendable {
     let index = 100_000 - (Int(image.rawValue) ?? 0)
     var saved = FakeProject.image(index)
     saved.rating = rating
-    return saved
+    return answer(saved)
   }
 
   func release() {
@@ -60,12 +68,20 @@ struct RatingEditorTests {
   private let first = FakeProject.image(0).id
   private let second = FakeProject.image(1).id
 
-  private func model(_ server: FakeRatingServer, project: FakeProject = FakeProject(count: 20)) async -> GridModel {
-    let editor = RatingEditor(
+  private func editor(_ server: FakeRatingServer) -> RatingEditor {
+    RatingEditor(
       write: { image, rating in try await server.write(image, rating) },
       clock: clock,
       runInBackground: { _, operation in try await operation() }
     )
+  }
+
+  private func model(
+    _ server: FakeRatingServer,
+    project: FakeProject = FakeProject(count: 20),
+    editor: RatingEditor? = nil
+  ) async -> GridModel {
+    let editor = editor ?? self.editor(server)
     let model = GridModel(
       project: ProjectID("TGlyYQ"),
       loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
@@ -178,13 +194,13 @@ struct RatingEditorTests {
   }
 
   @Test func aRefusedRatingRollsBackAndCanBeRetried() async {
-    let server = FakeRatingServer(outcomes: [GalleryError.busy(retryAfter: .seconds(1))])
+    let server = FakeRatingServer(outcomes: [GalleryError.forbidden])
     let model = await model(server)
     model.ratings.set(4, for: first)
     await settle(server, writes: 1)
     await wait { model.ratings.failure != nil }
     #expect(rating(model, first) == 0)
-    #expect(model.ratings.failure == .init(image: first, attempted: 4, error: .busy(retryAfter: .seconds(1))))
+    #expect(model.ratings.failure == .init(image: first, attempted: 4, error: .forbidden))
     #expect(model.ratings.failureCount == 1)
     #expect(model.ratings.pendingRating(for: first) == nil)
 
@@ -195,6 +211,118 @@ struct RatingEditorTests {
     await wait { model.ratings.pendingRating(for: first) == nil }
     #expect(rating(model, first) == 4)
     #expect(model.ratings.failureCount == 1)
+  }
+
+  @Test func aBusyMacGetsTheRatingOnceMoreAfterItsRetryAfter() async {
+    let server = FakeRatingServer(outcomes: [GalleryError.busy(retryAfter: .seconds(2))])
+    let model = await model(server)
+    model.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    await clock.waitForSleepers()
+    clock.advance(by: .seconds(1))
+    for _ in 0..<20 { await Task.yield() }
+    #expect(server.writes.count == 1, "Waits for Retry-After")
+    #expect(rating(model, first) == 4)
+    #expect(model.ratings.failure == nil)
+    clock.advance(by: .seconds(1))
+    await wait { model.ratings.pendingRating(for: first) == nil }
+    #expect(server.ratings == [4, 4])
+    #expect(rating(model, first) == 4)
+    #expect(model.ratings.failureCount == 0)
+  }
+
+  @Test func aMacStillBusyAfterTheResendShowsTheBanner() async {
+    let busy = GalleryError.busy(retryAfter: .seconds(30))
+    let server = FakeRatingServer(outcomes: [busy, busy])
+    let model = await model(server)
+    model.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    await clock.waitForSleepers()
+    clock.advance(by: RatingEditor.longestBusyWait)
+    await wait { model.ratings.failure != nil }
+    #expect(server.writes.count == 2)
+    #expect(model.ratings.failure == .init(image: first, attempted: 4, error: busy))
+    #expect(rating(model, first) == 0)
+  }
+
+  @Test func aWriteCutOffInTheBackgroundIsSentAgainWhenTheAppIsBack() async {
+    let server = FakeRatingServer(outcomes: [CancellationError()])
+    let model = await model(server)
+    model.ratings.set(4, for: first)
+    model.ratings.isSceneActive = false
+    await settle(server, writes: 1)
+    await wait { server.writes.count == 1 }
+    for _ in 0..<20 { await Task.yield() }
+    #expect(rating(model, first) == 4, "The change is kept")
+    #expect(model.ratings.pendingRating(for: first) == 4)
+    #expect(model.ratings.failure == nil)
+    #expect(server.writes.count == 1)
+
+    model.ratings.isSceneActive = true
+    await wait { model.ratings.pendingRating(for: first) == nil }
+    #expect(server.ratings == [4, 4])
+    #expect(rating(model, first) == 4)
+    #expect(model.ratings.failureCount == 0)
+  }
+
+  @Test func aWriteCutOffTwiceRollsBackWithoutABanner() async {
+    let server = FakeRatingServer(outcomes: [CancellationError(), CancellationError()])
+    let model = await model(server)
+    model.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    await wait { model.ratings.pendingRating(for: first) == nil }
+    #expect(server.writes.count == 2)
+    #expect(rating(model, first) == 0)
+    #expect(model.ratings.failure == nil)
+    #expect(model.ratings.failureCount == 0)
+  }
+
+  @Test func aConfirmedRatingTakesTheMacsCopyOfTheImage() async {
+    let server = FakeRatingServer { saved in
+      GalleryImage(
+        id: saved.id, kind: saved.kind, width: saved.width, height: saved.height, createdAt: saved.createdAt,
+        prompt: "Edited on the Mac", negativePrompt: saved.negativePrompt, model: saved.model, seed: saved.seed,
+        rating: saved.rating, isVideo: saved.isVideo, video: saved.video, isDepthMap: saved.isDepthMap)
+    }
+    let model = await model(server)
+    model.ratings.set(3, for: first)
+    await settle(server, writes: 1)
+    await wait { model.ratings.pendingRating(for: first) == nil }
+    #expect(model.image(withID: first)?.prompt == "Edited on the Mac")
+    #expect(rating(model, first) == 3)
+  }
+
+  @Test func aGridOpenedAgainSeesTheChangeStillOnItsWay() async {
+    let server = FakeRatingServer(holds: true)
+    let editor = editor(server)
+    var left: GridModel? = await model(server, editor: editor)
+    left?.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    left = nil
+
+    let reopened = await model(server, editor: editor)
+    #expect(rating(reopened, first) == 4, "The page from the Mac doesn't have the rating yet")
+    server.stopHolding()
+    server.release()
+    await wait { editor.pendingRating(for: first) == nil }
+    #expect(rating(reopened, first) == 4)
+    #expect(!editor.hasUnsavedChanges)
+  }
+
+  @Test func aGridOpenedAgainRollsBackAChangeTheMacRefused() async {
+    let server = FakeRatingServer(outcomes: [GalleryError.forbidden], holds: true)
+    let editor = editor(server)
+    var left: GridModel? = await model(server, editor: editor)
+    left?.ratings.set(4, for: first)
+    await settle(server, writes: 1)
+    left = nil
+
+    let reopened = await model(server, editor: editor)
+    #expect(rating(reopened, first) == 4)
+    server.stopHolding()
+    server.release()
+    await wait { editor.failure != nil }
+    #expect(rating(reopened, first) == 0)
   }
 
   @Test func aRollbackReturnsToTheLastConfirmedRating() async {

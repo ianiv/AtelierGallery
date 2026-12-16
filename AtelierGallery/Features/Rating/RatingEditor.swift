@@ -4,8 +4,12 @@ import Observation
 /// Sets star ratings on the Mac for one project's images.
 ///
 /// A change shows in the grid at once. It is sent once the image's rating has stayed put for `debounce`, with at most
-/// one request per image in flight; a change made meanwhile is sent after it. If the Mac refuses, the image goes back
-/// to the last rating the Mac confirmed.
+/// one request per image in flight; a change made meanwhile is sent after it. A busy Mac gets the change once more
+/// after a short wait, and a change cut off by leaving the app is sent again once the app is back. If the Mac
+/// refuses, the image goes back to the last rating the Mac confirmed.
+///
+/// `GridModels` keeps an editor for as long as the project is open or a change in it is unsaved, so a grid that is
+/// opened again sees the changes still on their way.
 @Observable
 final class RatingEditor {
   typealias Writer = @Sendable (_ image: ImageID, _ rating: Int) async throws -> GalleryImage
@@ -20,14 +24,27 @@ final class RatingEditor {
   }
 
   static let debounce: Duration = .milliseconds(300)
+  /// The longest a change waits to be sent again to a busy Mac, whatever its Retry-After says.
+  static let longestBusyWait: Duration = .seconds(3)
+  static let busyWaitWithoutRetryAfter: Duration = .seconds(1)
   static let readOnly: Writer = { _, _ in throw GalleryError.forbidden }
 
   private(set) var failure: Failure?
   /// Goes up by one on every failure, so a view can react to each of them.
   private(set) var failureCount = 0
 
-  /// Set by the grid model that owns this editor.
+  /// The grid model showing this project, set by it. A newer grid for the same project takes over.
   @ObservationIgnored weak var grid: GridModel?
+
+  /// Whether the app is in the foreground. A change cut off in the background is sent again when this turns true.
+  @ObservationIgnored var isSceneActive = true {
+    didSet {
+      if isSceneActive, !oldValue { resumeCutOffChanges() }
+    }
+  }
+
+  /// Whether a change is waiting or on its way to the Mac.
+  var hasUnsavedChanges: Bool { !edits.isEmpty }
 
   private struct Edit {
     /// What the Mac last said the rating is.
@@ -35,6 +52,9 @@ final class RatingEditor {
     var desired: Int
     var debounce: Task<Void, Never>?
     var isSending = false
+    var wasResentAfterBusy = false
+    var wasResumedAfterCutOff = false
+    var resumesOnActive = false
   }
 
   @ObservationIgnored private var edits: [ImageID: Edit] = [:]
@@ -66,6 +86,9 @@ final class RatingEditor {
     let rating = min(max(rating, 0), 5)
     var edit = edits[image] ?? Edit(confirmed: current.rating, desired: current.rating)
     edit.desired = rating
+    edit.wasResentAfterBusy = false
+    edit.wasResumedAfterCutOff = false
+    edit.resumesOnActive = false
     edit.debounce?.cancel()
     edit.debounce = scheduleSend(of: image)
     edits[image] = edit
@@ -80,12 +103,12 @@ final class RatingEditor {
 
   // MARK: - Private
 
-  private func scheduleSend(of image: ImageID) -> Task<Void, Never> {
+  private func scheduleSend(of image: ImageID, after delay: Duration? = nil) -> Task<Void, Never> {
     let clock = clock
-    let debounce = debounce
+    let delay = delay ?? debounce
     return Task {
       do {
-        try await clock.sleep(for: debounce)
+        try await clock.sleep(for: delay)
       } catch {
         return
       }
@@ -133,10 +156,20 @@ final class RatingEditor {
         edits[image] = edit
         send(image)
       }
+    case .failure(let error as GalleryError) where !edit.wasResentAfterBusy && Self.busyWait(for: error) != nil:
+      edit.wasResentAfterBusy = true
+      if edit.debounce == nil { edit.debounce = scheduleSend(of: image, after: Self.busyWait(for: error)) }
+      edits[image] = edit
+    case .failure(is CancellationError) where !edit.wasResumedAfterCutOff:
+      // Nothing here cancels a write, so this is the system ending the app's background time.
+      edit.wasResumedAfterCutOff = true
+      edit.resumesOnActive = !isSceneActive
+      edits[image] = edit
+      if isSceneActive { send(image) }
+    case .failure(is CancellationError):
+      rollBack(image, to: edit)
     case .failure(let error):
-      edit.debounce?.cancel()
-      edits[image] = nil
-      grid?.setLocalRating(edit.confirmed, for: image)
+      rollBack(image, to: edit)
       let error = error as? GalleryError ?? .unreachable(.networkConnectionLost)
       if error.isProjectGone {
         grid?.noteProjectGone()
@@ -145,6 +178,25 @@ final class RatingEditor {
       failure = Failure(image: image, attempted: edit.desired, error: error)
       failureCount += 1
     }
+  }
+
+  private func rollBack(_ image: ImageID, to edit: Edit) {
+    edit.debounce?.cancel()
+    edits[image] = nil
+    grid?.setLocalRating(edit.confirmed, for: image)
+  }
+
+  private func resumeCutOffChanges() {
+    for (image, edit) in edits where edit.resumesOnActive {
+      edits[image]?.resumesOnActive = false
+      send(image)
+    }
+  }
+
+  /// How long to wait before sending again, or nil when `error` isn't the Mac being busy.
+  private static func busyWait(for error: GalleryError) -> Duration? {
+    guard case .busy(let retryAfter) = error else { return nil }
+    return min(max(retryAfter ?? busyWaitWithoutRetryAfter, .zero), longestBusyWait)
   }
 }
 
