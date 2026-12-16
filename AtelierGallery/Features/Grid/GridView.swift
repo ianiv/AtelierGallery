@@ -166,10 +166,10 @@ struct GridView: View {
       ProgressView("Loading Images…")
     case .loaded where model.filter.isActive:
       ContentUnavailableView {
-        Label("No Matching Images", systemImage: "line.3.horizontal.decrease.circle")
+        Label("No \(Self.wrappable(model.filter.summary))", systemImage: "line.3.horizontal.decrease.circle")
+          .accessibilityLabel("Nothing matches \(model.filter.spokenSummary)")
       } description: {
-        Text("Nothing in this project matches \(model.filter.summary.replacing(" ", with: "\u{00A0}")).")
-          .accessibilityLabel("Nothing in this project matches \(model.filter.spokenSummary).")
+        Text("Nothing in this project matches the filter.")
       } actions: {
         Button("Show All") { app.gridFilter = GalleryFilter() }
           .buttonStyle(.glassProminent)
@@ -209,16 +209,22 @@ struct GridView: View {
   }
 
   private var subtitle: String {
-    if let total = model.total {
-      guard model.filter.isActive, !model.canLoadMore else { return Self.count(total) }
-      return Self.filteredCount(model.images.count, of: total)
+    if model.filter.isActive {
+      guard !model.canLoadMore, let total = model.total else { return model.filter.summary }
+      return "\(Self.filteredCount(model.images.count, of: total)) · \(model.filter.summary)"
     }
+    if let total = model.total { return Self.count(total) }
     return project.imageCount.map(Self.count) ?? ""
   }
 
   private var bannerError: GalleryError? {
     guard !model.images.isEmpty, !model.isProjectGone else { return nil }
     return model.error
+  }
+
+  /// Keeps each " · " separator off the start of a line; lines may still break after it or after a comma.
+  static func wrappable(_ summary: String) -> String {
+    summary.replacing(" · ", with: "\u{00A0}· ")
   }
 
   /// "312 of 500".
