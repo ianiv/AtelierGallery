@@ -22,8 +22,8 @@ struct ThumbnailCell: View {
       .clipped()
       .contentShape(.rect)
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(image.isVideo ? "Video" : "Image")
-      .accessibilityValue(image.prompt)
+      .accessibilityLabel(image.accessibilitySummary)
+      .accessibilityHint(image.prompt)
       .accessibilityAddTraits(.isButton)
   }
 }
@@ -31,10 +31,12 @@ struct ThumbnailCell: View {
 struct VideoBadge: View {
   let duration: Double?
 
+  @ScaledMetric(relativeTo: .caption2) private var iconSize: CGFloat = 8
+
   var body: some View {
     HStack(spacing: 3) {
       Image(systemName: "play.fill")
-        .font(.system(size: 8, weight: .bold))
+        .font(.system(size: iconSize, weight: .bold))
       if let duration {
         Text(Self.format(duration))
           .font(.caption2.weight(.semibold).monospacedDigit())

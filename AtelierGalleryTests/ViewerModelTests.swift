@@ -69,3 +69,12 @@ struct LazyBoxTests {
     #expect(made == 1)
   }
 }
+
+@MainActor
+struct GalleryImageAccessibilityTests {
+  @Test func summaryIsShortAndLeavesThePromptOut() {
+    let image = FakeProject.image(3)
+    #expect(image.accessibilitySummary.hasPrefix("Image, "))
+    #expect(!image.accessibilitySummary.contains(image.prompt))
+  }
+}

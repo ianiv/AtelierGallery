@@ -56,6 +56,10 @@ struct ViewerPage: View {
       },
       onSingleTap: onSingleTap
     )
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(image.accessibilitySummary)
+    .accessibilityHint(image.prompt)
+    .accessibilityAddTraits(.isImage)
     .overlay {
       if displayed == nil {
         if let failure {

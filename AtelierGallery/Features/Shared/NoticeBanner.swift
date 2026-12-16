@@ -15,6 +15,11 @@ struct NoticeBanner: View {
       .padding(.horizontal, 16)
       .padding(.top, 8)
       .onTapGesture(perform: dismiss)
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isButton)
+      .accessibilityHint("Dismisses this message.")
+      .accessibilityAction { dismiss() }
+      .accessibilityAction(.escape) { dismiss() }
       .task(id: message) {
         try? await Task.sleep(for: duration)
         if !Task.isCancelled { dismiss() }
