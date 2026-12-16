@@ -117,7 +117,7 @@ final class PrefetchLog {
 struct GridModelTests {
   private func model(_ project: FakeProject, prefetches: PrefetchLog? = nil) -> GridModel {
     GridModel(
-      project: ProjectID("TGlyYQ"),
+      project: ProjectID("UG9ydHJhaXRz"),
       loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
       prefetch: { ids, _ in prefetches?.batches.append(ids) },
       cancelPrefetches: { prefetches?.cancels += 1 }

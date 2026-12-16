@@ -16,7 +16,7 @@ struct GridModelFilterTests {
     filter: GalleryFilter = GalleryFilter()
   ) -> GridModel {
     GridModel(
-      project: ProjectID("TGlyYQ"),
+      project: ProjectID("UG9ydHJhaXRz"),
       loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
       prefetch: { ids, _ in prefetches?.batches.append(ids) },
       cancelPrefetches: { prefetches?.cancels += 1 },
@@ -80,7 +80,7 @@ struct GridModelFilterTests {
   @Test func aPageFromBeforeARefreshIsDropped() async {
     let held = FakeProject(count: 1000, holdsRequests: true)
     let refreshing = GridModel(
-      project: ProjectID("TGlyYQ"),
+      project: ProjectID("UG9ydHJhaXRz"),
       loadPage: { cursor, limit in try await held.page(cursor: cursor, limit: limit) }
     )
     let firstPage = Task { await refreshing.loadFirstPage() }
@@ -256,7 +256,7 @@ struct GridModelFilterTests {
   func aFullLoadStopsAtACursorAlreadyFollowed(next: [String: String], expected: [String?]) async {
     let pages = CyclingPages(next: next)
     let model = GridModel(
-      project: ProjectID("TGlyYQ"),
+      project: ProjectID("UG9ydHJhaXRz"),
       loadPage: { cursor, _ in pages.page(cursor: cursor) },
       filter: Self.fiveStars
     )

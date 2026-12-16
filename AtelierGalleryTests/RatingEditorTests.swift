@@ -83,7 +83,7 @@ struct RatingEditorTests {
   ) async -> GridModel {
     let editor = editor ?? self.editor(server)
     let model = GridModel(
-      project: ProjectID("TGlyYQ"),
+      project: ProjectID("UG9ydHJhaXRz"),
       loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
       ratings: editor
     )

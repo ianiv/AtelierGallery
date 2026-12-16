@@ -3,9 +3,9 @@ import XCTest
 /// Shares originals from the demo server. Save Image needs photo library add access: grant it first with
 /// `xcrun simctl privacy <device> grant photos-add ca.blogaholics.AtelierGallery`, or the test allows it when asked.
 final class ShareUITests: XCTestCase {
-  private static let project = "TGlyYSBQb3J0cmFpdHM"
+  private static let project = "UG9ydHJhaXRz"
   private static var filename: NSPredicate {
-    NSPredicate(format: "label BEGINSWITH 'Lira Portraits ' AND label ENDSWITH '.png'")
+    NSPredicate(format: "label BEGINSWITH 'Portraits ' AND label ENDSWITH '.png'")
   }
 
   @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
@@ -229,7 +229,7 @@ final class ShareUITests: XCTestCase {
     XCTAssertEqual(share.label, "Share Poster Frame")
     share.tap()
     XCTAssertTrue(app.cells["Save Image"].waitForExistence(timeout: 15))
-    let title = NSPredicate(format: "label BEGINSWITH 'Poster Frame · Lira Portraits '")
+    let title = NSPredicate(format: "label BEGINSWITH 'Poster Frame · Portraits '")
     XCTAssertTrue(app.descendants(matching: .any).matching(title).firstMatch.exists)
     sleep(1)
     save("share-video-poster")

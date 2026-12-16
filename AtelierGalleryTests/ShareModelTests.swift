@@ -47,7 +47,7 @@ final class FakeBackgroundRunner {
 @Suite(.timeLimit(.minutes(1)))
 struct ShareModelTests {
   private let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-  private let project = ProjectID("TGlyYQ")
+  private let project = ProjectID("UG9ydHJhaXRz")
   private let image = FakeProject.image(42)
 
   private func makeStore(_ server: FakeOriginals, sleep: @escaping OriginalStore.Sleep = { _ in }) -> OriginalStore {

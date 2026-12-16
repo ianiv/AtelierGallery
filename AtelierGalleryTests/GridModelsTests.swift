@@ -8,7 +8,7 @@ import Testing
 struct GridModelsTests {
   private let clock = ManualClock()
   private let grids = GridModels()
-  private let project = ProjectID("TGlyYQ")
+  private let project = ProjectID("UG9ydHJhaXRz")
   private let other = ProjectID("T3RoZXI")
   private let first = FakeProject.image(0).id
   private let second = FakeProject.image(1).id

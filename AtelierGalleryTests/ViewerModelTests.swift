@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct ViewerModelTests {
   private func grid(_ project: FakeProject) -> GridModel {
-    GridModel(project: ProjectID("TGlyYQ"), loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) })
+    GridModel(project: ProjectID("UG9ydHJhaXRz"), loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) })
   }
 
   @Test func aFailedStartCanBeRetried() async {
@@ -67,7 +67,7 @@ struct ViewerModelTests {
   @Test func positionCountsOnlyFilteredImages() async {
     let project = FakeProject(count: 1200, image: { FakeProject.mixed($0) })
     let grid = GridModel(
-      project: ProjectID("TGlyYQ"),
+      project: ProjectID("UG9ydHJhaXRz"),
       loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
       filter: GalleryFilter(ratings: [5])
     )
@@ -79,7 +79,7 @@ struct ViewerModelTests {
   @Test func anImageOutsideTheFilterIsMissing() async {
     let project = FakeProject(count: 60, image: { FakeProject.mixed($0) })
     let grid = GridModel(
-      project: ProjectID("TGlyYQ"),
+      project: ProjectID("UG9ydHJhaXRz"),
       loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
       filter: GalleryFilter(ratings: [5])
     )

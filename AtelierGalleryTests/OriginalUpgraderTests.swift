@@ -10,7 +10,7 @@ final class ProgressLog {
 @MainActor
 struct OriginalUpgraderTests {
   private let image = FakeProject.image(0)
-  private let project = ProjectID("TGlyYQ")
+  private let project = ProjectID("UG9ydHJhaXRz")
 
   @Test func noUpgradeKeepsTheThumbnailWithoutProgress() async throws {
     let log = ProgressLog()

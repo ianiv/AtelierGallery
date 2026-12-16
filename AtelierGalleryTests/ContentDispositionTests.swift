@@ -9,7 +9,7 @@ struct ContentDispositionTests {
   }
 
   @Test func fallsBackToQuotedFilename() {
-    #expect(ContentDisposition.filename(from: #"attachment; filename="Lira 3-7.png""#) == "Lira 3-7.png")
+    #expect(ContentDisposition.filename(from: #"attachment; filename="Portraits 3-7.png""#) == "Portraits 3-7.png")
   }
 
   @Test func handlesEscapesAndSemicolonsInQuotes() {

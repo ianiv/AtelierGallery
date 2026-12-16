@@ -29,12 +29,12 @@ struct DemoServerTests {
     let harness = harness()
     let client = harness.client
     let projects = try await client.projects()
-    let lira = try #require(projects.first { $0.isCurrent })
+    let portraits = try #require(projects.first { $0.isCurrent })
     var seen = Set<ImageID>()
     var cursor: String?
     var pages = 0
     repeat {
-      let page = try await client.images(in: lira.id, cursor: cursor, limit: 500)
+      let page = try await client.images(in: portraits.id, cursor: cursor, limit: 500)
       #expect(page.total == 3000)
       for image in page.images { #expect(seen.insert(image.id).inserted) }
       cursor = page.nextCursor

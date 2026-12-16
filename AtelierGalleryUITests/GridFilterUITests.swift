@@ -1,10 +1,10 @@
 import XCTest
 
-/// Filters the demo server's projects. Demo image `i` is rated `i % 6` and every 17th is a video, so Lira Portraits
+/// Filters the demo server's projects. Demo image `i` is rated `i % 6` and every 17th is a video, so Portraits
 /// (3,000 images) has 500 five-star images and 176 videos, and Moodboard (36) has two videos and no five-star video.
 /// Menu rows carry no identifiers once they become system menu items, so they are found by label.
 final class GridFilterUITests: XCTestCase {
-  private static let lira = "TGlyYSBQb3J0cmFpdHM"
+  private static let portraits = "UG9ydHJhaXRz"
   private static let moodboard = "TW9vZGJvYXJk"
 
   @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
@@ -67,7 +67,7 @@ final class GridFilterUITests: XCTestCase {
   }
 
   @MainActor func testFiveStarsShowsOnlyFiveStarImages() throws {
-    let app = launch(["-AGRoute", "project:\(Self.lira)"])
+    let app = launch(["-AGRoute", "project:\(Self.portraits)"])
     choose("5 stars", in: app)
     assertMenuStaysOpen(app)
     closeMenu(app)
@@ -81,7 +81,7 @@ final class GridFilterUITests: XCTestCase {
   }
 
   @MainActor func testSeveralRatingsShowOnlyThoseRatings() throws {
-    let app = launch(["-AGRoute", "project:\(Self.lira)"])
+    let app = launch(["-AGRoute", "project:\(Self.portraits)"])
     choose("4 stars", in: app)
     assertMenuStaysOpen(app)
     choose("5 stars", in: app)
@@ -99,7 +99,7 @@ final class GridFilterUITests: XCTestCase {
   }
 
   @MainActor func testVideosShowsOnlyVideos() throws {
-    let app = launch(["-AGRoute", "project:\(Self.lira)"])
+    let app = launch(["-AGRoute", "project:\(Self.portraits)"])
     choose("Videos", in: app)
     closeMenu(app)
     waitForSubtitle("176 of 3,000 · Videos", in: app)
@@ -126,7 +126,7 @@ final class GridFilterUITests: XCTestCase {
   }
 
   @MainActor func testTheViewerSwipesOnlyThroughFilteredImages() throws {
-    let app = launch(["-AGRoute", "project:\(Self.lira)"])
+    let app = launch(["-AGRoute", "project:\(Self.portraits)"])
     choose("5 stars", in: app)
     closeMenu(app)
     waitForSubtitle("500 of 3,000 · ★5", in: app)
@@ -146,7 +146,7 @@ final class GridFilterUITests: XCTestCase {
   }
 
   @MainActor func testTheFilterCarriesIntoAnotherProject() throws {
-    let app = launch(["-AGRoute", "project:\(Self.lira)"])
+    let app = launch(["-AGRoute", "project:\(Self.portraits)"])
     choose("Videos", in: app)
     closeMenu(app)
     waitForSubtitle("176 of 3,000 · Videos", in: app)

@@ -144,14 +144,14 @@ struct PNGMetadataFilterTests {
 @Suite(.timeLimit(.minutes(1)))
 struct StrippedCopyTests {
   private let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-  private let key = OriginalKey(project: ProjectID("TGlyYQ"), image: ImageID("42"))
+  private let key = OriginalKey(project: ProjectID("UG9ydHJhaXRz"), image: ImageID("42"))
 
   private func install(_ body: Data, in cache: OriginalCache) throws -> OriginalFile {
     let staging = cache.makeStagingFolder()
     try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-    let url = staging.appending(component: "Lira 30-42.png")
+    let url = staging.appending(component: "Portraits 30-42.png")
     try body.write(to: url)
-    return try cache.install(OriginalFile(url: url, filename: "Lira 30-42.png", isPoster: false), stagedIn: staging, for: key)
+    return try cache.install(OriginalFile(url: url, filename: "Portraits 30-42.png", isPoster: false), stagedIn: staging, for: key)
   }
 
   @Test func writesTheCopyBesideTheOriginalUnderTheSameName() async throws {
@@ -160,7 +160,7 @@ struct StrippedCopyTests {
     let original = try install(png, in: cache)
     let copy = try await cache.strippedCopy(of: original, for: key)
     #expect(copy.filename == original.filename)
-    #expect(copy.url == cache.folder(for: key).appending(components: "stripped", "Lira 30-42.png"))
+    #expect(copy.url == cache.folder(for: key).appending(components: "stripped", "Portraits 30-42.png"))
     #expect(try Data(contentsOf: copy.url) == PNGMetadataFilter.strip(png))
     #expect(cache.file(for: key) == original)
     let staged = try FileManager.default.contentsOfDirectory(atPath: directory.appending(component: ".staging").path())

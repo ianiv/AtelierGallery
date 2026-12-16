@@ -8,7 +8,8 @@ nonisolated enum Fixtures {
 
   static let projects = """
     {"projects":[
-      {"id":"TGlyYQ","name":"Lira","last_modified":"2026-12-14T10:30:00Z","is_current":true,"image_count":3000,"cover_image_id":"4211"},
+      {"id":"UG9ydHJhaXRz","name":"Portraits","last_modified":"2026-12-14T10:30:00Z","is_current":true,
+       "image_count":3000,"cover_image_id":"4211"},
       {"id":"Q2Fmw6k","name":"Café","last_modified":"2026-12-01T08:00:00.125Z","is_current":false,"image_count":null,"cover_image_id":null},
       {"id":"RW1wdHk","name":"Empty","last_modified":"2026-11-01T08:00:00Z","is_current":false}
     ]}

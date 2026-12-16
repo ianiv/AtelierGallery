@@ -7,7 +7,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct OriginalStoreTests {
   private let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-  private let project = ProjectID("TGlyYQ")
+  private let project = ProjectID("UG9ydHJhaXRz")
   private let image = ImageID("42")
 
   private func makeStore(_ server: FakeOriginals, sleep: @escaping OriginalStore.Sleep = { _ in }) -> OriginalStore {

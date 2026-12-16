@@ -33,7 +33,7 @@ final class ConnectUITests: XCTestCase {
     for _ in 0..<"wrong".count { token.typeText(XCUIKeyboardKey.delete.rawValue) }
     token.typeText("ZGVtbw")
     app.buttons["connect.submit"].tap()
-    XCTAssertTrue(app.staticTexts["Lira Portraits"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Portraits"].waitForExistence(timeout: 10))
     sleep(3)
     save("connect-paired")
     XCTAssertFalse(app.staticTexts["Save Password?"].exists, "Pairing shouldn't offer to save the token as a password")

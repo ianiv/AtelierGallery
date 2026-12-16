@@ -18,7 +18,7 @@ struct ProjectsModelTests {
     let model = ProjectsModel(context: context(server))
     await model.load()
     #expect(model.loadState == .loaded)
-    #expect(model.projects.map(\.name) == ["Lira", "Café", "Empty"])
+    #expect(model.projects.map(\.name) == ["Portraits", "Café", "Empty"])
     #expect(!model.isShowingSnapshot)
   }
 

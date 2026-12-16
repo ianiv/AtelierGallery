@@ -58,7 +58,7 @@ nonisolated enum DemoFixtures {
   private static let reference = Date(timeIntervalSince1970: 1_797_000_000)
 
   static let projects: [Project] = [
-    Project(name: "Lira Portraits", isCurrent: true, imageCount: 3000, reportsCount: true, lastModified: reference),
+    Project(name: "Portraits", isCurrent: true, imageCount: 3000, reportsCount: true, lastModified: reference),
     Project(
       name: "Café Interiors",
       isCurrent: false,

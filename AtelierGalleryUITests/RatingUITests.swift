@@ -2,7 +2,7 @@ import XCTest
 
 /// Sets star ratings against the demo server. Demo image 12994 starts unrated; 12996 has four stars.
 final class RatingUITests: XCTestCase {
-  private static let project = "TGlyYSBQb3J0cmFpdHM"
+  private static let project = "UG9ydHJhaXRz"
   private static let unrated = "12994"
 
   @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {

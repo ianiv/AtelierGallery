@@ -29,7 +29,7 @@ struct DTODecodingTests {
   @Test func decodesProjectsWithNullAndMissingOptionals() throws {
     let projects = try decode(ProjectList.self, Fixtures.projects).projects
     #expect(projects.count == 3)
-    #expect(projects[0].id == ProjectID("TGlyYQ"))
+    #expect(projects[0].id == ProjectID("UG9ydHJhaXRz"))
     #expect(projects[0].isCurrent)
     #expect(projects[0].imageCount == 3000)
     #expect(projects[0].coverImageID == ImageID("4211"))
@@ -86,7 +86,7 @@ struct DTODecodingTests {
   }
 
   @Test func decodesTheProjectName() {
-    #expect(ProjectID("TGlyYSBQb3J0cmFpdHM").name == "Lira Portraits")
+    #expect(ProjectID("UG9ydHJhaXRz").name == "Portraits")
     #expect(ProjectID("Q2Fmw6k").name == "Café")
   }
 }

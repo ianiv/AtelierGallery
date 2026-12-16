@@ -3,7 +3,7 @@ import XCTest
 /// Drives the demo server's 3,000-image project. Screenshots go to `SCREENSHOT_DIR` when it is set
 /// (pass `TEST_RUNNER_SCREENSHOT_DIR` to xcodebuild).
 final class GridViewerUITests: XCTestCase {
-  private static let project = "TGlyYSBQb3J0cmFpdHM"
+  private static let project = "UG9ydHJhaXRz"
 
   /// Demo tensor ids fall from 13000 as the index rises from 0.
   @MainActor private func index(of identifier: String) -> Int? {

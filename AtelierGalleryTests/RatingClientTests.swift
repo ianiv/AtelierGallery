@@ -22,12 +22,12 @@ struct RatingClientTests {
       body.withLock { $0 = StubURLProtocol.body(of: request) }
       return .json(Fixtures.image)
     }
-    let image = try await server.client.setRating(4, for: ImageID("4211"), in: ProjectID("TGlyYQ"))
+    let image = try await server.client.setRating(4, for: ImageID("4211"), in: ProjectID("UG9ydHJhaXRz"))
     #expect(image.id == ImageID("4211"))
     #expect(image.rating == 4)
     let request = try #require(server.requests.first)
     #expect(request.httpMethod == "PUT")
-    #expect(request.url?.path() == "/gallery/v1/projects/TGlyYQ/images/4211/rating")
+    #expect(request.url?.path() == "/gallery/v1/projects/UG9ydHJhaXRz/images/4211/rating")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(server.token)")
     #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
     let sent = try JSONSerialization.jsonObject(with: body.withLock { $0 }) as? [String: Int]
@@ -40,13 +40,13 @@ struct RatingClientTests {
       body.withLock { $0 = StubURLProtocol.body(of: request) }
       return .json(Fixtures.video)
     }
-    _ = try await server.client.setRating(0, for: ImageID("4210"), in: ProjectID("TGlyYQ"))
+    _ = try await server.client.setRating(0, for: ImageID("4210"), in: ProjectID("UG9ydHJhaXRz"))
     #expect(String(bytes: body.withLock { $0 }, encoding: .utf8) == #"{"rating":0}"#)
   }
 
   @Test func mapsTheRatingErrors() async {
     let image = ImageID("4211")
-    let project = ProjectID("TGlyYQ")
+    let project = ProjectID("UG9ydHJhaXRz")
     let forbidden = StubServer { _ in StubResponse(status: 403) }
     await expectError(.forbidden) { _ = try await forbidden.client.setRating(3, for: image, in: project) }
     let gone = StubServer { _ in .json(Fixtures.error("project_not_found"), status: 404) }

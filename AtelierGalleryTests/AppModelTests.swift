@@ -36,7 +36,7 @@ struct AppModelTests {
     model.path = [.project(project), .viewer(project.id, start: ImageID("4211"))]
     model.projectWentAway(named: project.name)
     #expect(model.path.isEmpty)
-    #expect(model.notice?.contains("Lira") == true)
+    #expect(model.notice?.contains("Portraits") == true)
   }
 
   @Test func badLinksRaiseAnAlert() {

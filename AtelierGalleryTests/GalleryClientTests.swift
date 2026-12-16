@@ -154,16 +154,16 @@ struct GalleryClientTests {
   @Test func listsProjects() async throws {
     let server = StubServer { _ in .json(Fixtures.projects) }
     let projects = try await server.client.projects()
-    #expect(projects.map(\.name) == ["Lira", "Café", "Empty"])
+    #expect(projects.map(\.name) == ["Portraits", "Café", "Empty"])
     #expect(server.requests.first?.url?.path() == "/gallery/v1/projects")
   }
 
   @Test func pagesImagesWithCursorAndLimit() async throws {
     let server = StubServer { _ in .json(Fixtures.page) }
-    let page = try await server.client.images(in: ProjectID("TGlyYQ"), cursor: "djE6MTox", limit: 150)
+    let page = try await server.client.images(in: ProjectID("UG9ydHJhaXRz"), cursor: "djE6MTox", limit: 150)
     #expect(page.images.count == 2)
     let url = try #require(server.requests.first?.url)
-    #expect(url.path() == "/gallery/v1/projects/TGlyYQ/images")
+    #expect(url.path() == "/gallery/v1/projects/UG9ydHJhaXRz/images")
     let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     #expect(items.contains(URLQueryItem(name: "limit", value: "150")))
     #expect(items.contains(URLQueryItem(name: "cursor", value: "djE6MTox")))
@@ -178,18 +178,18 @@ struct GalleryClientTests {
 
   @Test func fetchesOneImage() async throws {
     let server = StubServer { _ in .json(Fixtures.video) }
-    let image = try await server.client.image(ImageID("4210"), in: ProjectID("TGlyYQ"))
+    let image = try await server.client.image(ImageID("4210"), in: ProjectID("UG9ydHJhaXRz"))
     #expect(image.isVideo)
-    #expect(server.requests.first?.url?.path() == "/gallery/v1/projects/TGlyYQ/images/4210")
+    #expect(server.requests.first?.url?.path() == "/gallery/v1/projects/UG9ydHJhaXRz/images/4210")
   }
 
   @Test func fetchesThumbnailBytes() async throws {
     let jpeg = Data([0xFF, 0xD8, 0xFF, 0xD9])
     let server = StubServer { _ in StubResponse(status: 200, headers: ["Content-Type": "image/jpeg"], body: jpeg) }
-    let data = try await server.client.thumbnailData(ImageID("4211"), in: ProjectID("TGlyYQ"), size: .small)
+    let data = try await server.client.thumbnailData(ImageID("4211"), in: ProjectID("UG9ydHJhaXRz"), size: .small)
     #expect(data == jpeg)
     let request = try #require(server.requests.first)
-    #expect(request.url?.path() == "/gallery/v1/projects/TGlyYQ/images/4211/thumbnail")
+    #expect(request.url?.path() == "/gallery/v1/projects/UG9ydHJhaXRz/images/4211/thumbnail")
     #expect(request.url?.query() == "size=small")
     #expect(request.value(forHTTPHeaderField: "Accept") == "image/jpeg")
   }
