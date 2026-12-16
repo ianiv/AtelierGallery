@@ -25,10 +25,11 @@ final class ConnectUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Token Not Accepted"].waitForExistence(timeout: 10))
     sleep(1)
     save("connect-rejected-token")
-    XCTAssertEqual(token.value as? String, "wrong", "The rejected token should stay in the field")
+    XCTAssertEqual(token.value as? String, "Hidden", "VoiceOver shouldn't read the token while it is redacted")
 
     token.tap()
     sleep(1)
+    XCTAssertEqual(token.value as? String, "wrong", "The rejected token should stay in the field")
     for _ in 0..<"wrong".count { token.typeText(XCUIKeyboardKey.delete.rawValue) }
     token.typeText("ZGVtbw")
     app.buttons["connect.submit"].tap()

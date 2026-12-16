@@ -85,14 +85,6 @@ struct ShareModelTests {
     while !condition() { await Task.yield() }
   }
 
-  private func handOffItem(_ model: ShareModel) -> ShareItem? {
-    if case .handingOff(let item) = model.phase { item } else { nil }
-  }
-
-  private func isFailed(_ model: ShareModel) -> Bool {
-    if case .working(_, .failed) = model.phase { true } else { false }
-  }
-
   private static let metadataWriter: @Sendable (URL) throws -> Void = { url in
     try PNGMetadataFilterTests.metadataPNG().write(to: url)
   }
@@ -297,6 +289,25 @@ struct ShareModelTests {
     #expect(model.phase == .working(key, .failed(.unreachable(.networkConnectionLost))))
   }
 
+  @Test func cancellingWhileAwayDoesNotStartAgainOnReturn() async throws {
+    let server = FakeOriginals(open: false)
+    let store = makeStore(server)
+    let runner = FakeBackgroundRunner()
+    let model = makeModel(store, runner: runner)
+    model.start(image, in: project, removingMetadata: false)
+    await server.wait { $0.inFlight == 1 }
+    model.isSceneActive = false
+    runner.expire()
+    await server.wait { $0.cancelled == 1 }
+    await wait { download(store).state == .idle }
+    model.cancel()
+    model.isSceneActive = true
+    for _ in 0..<50 { await Task.yield() }
+    #expect(model.phase == .idle)
+    #expect(runner.runs == 1)
+    #expect(server.stats.started == 1)
+  }
+
   @Test func aConnectionLostWhileAwayAlsoResumes() async throws {
     let server = FakeOriginals(open: false, outcomes: [.failure(.unreachable(.networkConnectionLost))])
     let store = makeStore(server)
@@ -435,7 +446,21 @@ extension ShareModelTests {
     let model = makeModel(store)
     model.start(image, in: project, removingMetadata: true)
     await wait { isFailed(model) }
-    guard case .working(_, .failed(let error)) = model.phase else { return }
+    let error = try #require(failure(model))
     #expect(error.title == GalleryError.invalidResponse("").title)
+  }
+}
+
+extension ShareModelTests {
+  private func handOffItem(_ model: ShareModel) -> ShareItem? {
+    if case .handingOff(let item) = model.phase { item } else { nil }
+  }
+
+  private func isFailed(_ model: ShareModel) -> Bool {
+    failure(model) != nil
+  }
+
+  private func failure(_ model: ShareModel) -> GalleryError? {
+    if case .working(_, .failed(let error)) = model.phase { error } else { nil }
   }
 }

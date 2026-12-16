@@ -19,9 +19,14 @@ struct ShareProgressView: View {
     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
     .frame(maxHeight: .infinity, alignment: .top)
     .presentationDetents([.height(height)])
+    .presentationSizing(.form.fitted(horizontal: false, vertical: true))
     .presentationDragIndicator(.hidden)
     .interactiveDismissDisabled()
     .animation(.smooth, value: share.phase)
+    .onChange(of: share.phase) { _, phase in
+      guard case .working(_, .failed(let error)) = phase else { return }
+      AccessibilityNotification.Announcement("\(error.title). \(error.recovery)").post()
+    }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("share.progress")
   }

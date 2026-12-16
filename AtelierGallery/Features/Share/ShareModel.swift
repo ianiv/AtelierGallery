@@ -65,7 +65,7 @@ final class ShareModel {
   /// How long stripping a cached original may take before the modal appears to say so.
   static let preparingDelay: Duration = .milliseconds(300)
   /// How long the share sheet waits for the thumbnail it shows as its icon.
-  static let iconWait: Duration = .milliseconds(500)
+  static let iconWait: Duration = .milliseconds(200)
 
   private(set) var phase = Phase.idle
   private(set) var request: Request?

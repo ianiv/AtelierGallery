@@ -150,6 +150,7 @@ struct ConnectView: View {
           .focused($focusedField, equals: .token)
           .onSubmit { if model.canSubmit { model.submitManualEntry() } }
           .padding(14)
+          .accessibilityValue(showsToken ? model.token : "Hidden")
           .accessibilityIdentifier("connect.token")
       }
       .background(.fill.tertiary, in: .rect(cornerRadius: 16))

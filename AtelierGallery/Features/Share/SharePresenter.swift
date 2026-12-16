@@ -15,14 +15,20 @@ final class SharePresenter: SharePresenting {
     let controller = UIActivityViewController(
       activityItems: [OriginalShareItem(url: item.file.url, title: item.title, icon: item.icon)], applicationActivities: nil)
     controller.completionWithItemsHandler = { _, _, _, _ in completion() }
-    if top.isBeingDismissed, let coordinator = top.transitionCoordinator {
-      coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-        guard let self, let host = Self.topViewController(in: window) else { return completion() }
-        show(controller, from: host)
-      }
-    } else {
+    guard top.isBeingDismissed else {
       show(controller, from: top)
+      return
     }
+    let fallback = top.presentingViewController ?? top
+    guard let coordinator = top.transitionCoordinator else {
+      show(controller, from: fallback)
+      return
+    }
+    let isQueued = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+      guard let self, let host = Self.topViewController(in: window) else { return completion() }
+      show(controller, from: host)
+    }
+    if !isQueued { show(controller, from: fallback) }
   }
 
   private func show(_ controller: UIActivityViewController, from host: UIViewController) {
