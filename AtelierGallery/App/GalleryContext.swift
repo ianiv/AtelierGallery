@@ -6,12 +6,20 @@ nonisolated final class GalleryContext: Sendable {
   let serverID: UUID
   let client: GalleryClient
   let thumbnails: ThumbnailPipeline
+  let originals: OriginalStore
   let cacheRoot: URL
 
-  init(serverID: UUID, client: GalleryClient, thumbnails: ThumbnailPipeline, cacheRoot: URL = CacheLocations.defaultRoot) {
+  init(
+    serverID: UUID,
+    client: GalleryClient,
+    thumbnails: ThumbnailPipeline,
+    originals: OriginalStore,
+    cacheRoot: URL = CacheLocations.defaultRoot
+  ) {
     self.serverID = serverID
     self.client = client
     self.thumbnails = thumbnails
+    self.originals = originals
     self.cacheRoot = cacheRoot
   }
 
@@ -27,6 +35,7 @@ nonisolated final class GalleryContext: Sendable {
       serverID: serverID,
       client: client,
       thumbnails: ThumbnailPipeline(client: client, disk: disk),
+      originals: OriginalStore(client: client, directory: CacheLocations.originals(for: serverID, root: cacheRoot)),
       cacheRoot: cacheRoot
     )
   }

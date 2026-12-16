@@ -23,12 +23,12 @@ struct RootView: View {
         .task(id: ObjectIdentifier(context)) {
           async let verified: Void = model.verifyIfNeeded()
           async let purged: Void = model.connection.purgeStaleCaches()
-          await context.thumbnails.trimDiskCache()
+          await Self.trimCaches(of: context)
           _ = await (verified, purged)
         }
         .task(id: scenePhase) {
           guard scenePhase == .background else { return }
-          await context.thumbnails.trimDiskCache()
+          await Self.trimCaches(of: context)
         }
         .sheet(isPresented: $bindable.isShowingConnect) {
           NavigationStack {
@@ -56,6 +56,12 @@ struct RootView: View {
     } message: { error in
       Text(error.message)
     }
+  }
+
+  private static func trimCaches(of context: GalleryContext) async {
+    async let thumbnails: Void = context.thumbnails.trimDiskCache()
+    async let originals: Void = context.originals.trimCache()
+    _ = await (thumbnails, originals)
   }
 
   @ViewBuilder
