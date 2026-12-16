@@ -34,7 +34,7 @@ nonisolated struct LaunchOptions: Sendable {
   let reset: Bool
   let route: InitialRoute?
   let columns: Int?
-  /// How long the demo original upgrade takes, in seconds; unset keeps the large thumbnail at once.
+  /// How long the demo original upgrade takes, in seconds; unset uses the real upgrade against the demo server.
   let originalSeconds: Double?
 
   init(defaults: UserDefaults) {
@@ -49,8 +49,8 @@ nonisolated struct LaunchOptions: Sendable {
     originalSeconds = defaults.object(forKey: "AGDemoOriginalSeconds") == nil ? nil : defaults.double(forKey: "AGDemoOriginalSeconds")
   }
 
-  var originalUpgrader: any OriginalUpgrader {
-    guard let originalSeconds else { return NoOriginalUpgrade() }
+  var demoOriginalUpgrader: (any OriginalUpgrader)? {
+    guard let originalSeconds else { return nil }
     return DemoOriginalUpgrader(duration: .milliseconds(Int(max(originalSeconds, 0) * 1000)))
   }
 }

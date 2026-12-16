@@ -32,6 +32,7 @@
 		465AE210D6BBA00654701986 /* Identifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 119D1EF0AEDF717AA968FA02 /* Identifiers.swift */; };
 		47345625DA380AA4EBF45B26 /* ServerInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63468FFA7B8E1C5D03014481 /* ServerInfo.swift */; };
 		47E0A6970A66790B5A8FADA2 /* DemoFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F3F08570E3847D2BE55A051 /* DemoFixtures.swift */; };
+		4AB043CD90EDA050315BCD6F /* StoreOriginalUpgrader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FDD13FD39E43F74F47EC38E /* StoreOriginalUpgrader.swift */; };
 		4F3CFF6D8CA26980FD1BC409 /* OriginalDownloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEBAD55D91A1D0652876892D /* OriginalDownloadTests.swift */; };
 		5117659758EEC77EFC2651D7 /* OriginalCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = C15A3EE6523E34D3704B9FF3 /* OriginalCache.swift */; };
 		5165E37F6EEED94DC4E94B20 /* ConnectionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50E864905D95CFA6438FE4CC /* ConnectionStore.swift */; };
@@ -149,6 +150,7 @@
 		66433278B6A41FD12D39D5D2 /* OriginalUpgrader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalUpgrader.swift; sourceTree = "<group>"; };
 		6A475DD4D930F39B2D3C40A9 /* ConnectionStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionStoreTests.swift; sourceTree = "<group>"; };
 		6F3F08570E3847D2BE55A051 /* DemoFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoFixtures.swift; sourceTree = "<group>"; };
+		6FDD13FD39E43F74F47EC38E /* StoreOriginalUpgrader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreOriginalUpgrader.swift; sourceTree = "<group>"; };
 		6FFB38FFA2AE1C9961E697E7 /* ContentDispositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentDispositionTests.swift; sourceTree = "<group>"; };
 		75609450C74461B4E0EBAE68 /* DTODecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTODecodingTests.swift; sourceTree = "<group>"; };
 		79C2484EA093329D123B9836 /* AppModel+Launch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Launch.swift"; sourceTree = "<group>"; };
@@ -224,6 +226,7 @@
 			children = (
 				3B4926D50DEAED13A26ED134 /* MetadataView.swift */,
 				66433278B6A41FD12D39D5D2 /* OriginalUpgrader.swift */,
+				6FDD13FD39E43F74F47EC38E /* StoreOriginalUpgrader.swift */,
 				E7F03747F6573F821DC9C4DA /* UpgradeProgressRing.swift */,
 				CF7DE910D1D5CBE1CA1814F4 /* ViewerModel.swift */,
 				3870A7DE31754B6BD230D1AC /* ViewerPage.swift */,
@@ -654,6 +657,7 @@
 				8FDA345853F1187C0915F408 /* ServerRecord.swift in Sources */,
 				A95E00355B3FC57ADF296E50 /* ServerSettingsView.swift in Sources */,
 				1EF8418456AE1DA03BBD00C2 /* StatusBanner.swift in Sources */,
+				4AB043CD90EDA050315BCD6F /* StoreOriginalUpgrader.swift in Sources */,
 				78D7A34FBB3F820E6B8314E6 /* ThumbnailCell.swift in Sources */,
 				2177F27C5FA9A33C9156C38C /* ThumbnailImage.swift in Sources */,
 				8BC6AD398638A3C7995B2728 /* ThumbnailKey.swift in Sources */,

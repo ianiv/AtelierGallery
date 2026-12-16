@@ -17,6 +17,7 @@ struct RootView: View {
             }
         }
         .id(ObjectIdentifier(context))
+        .environment(\.originalUpgrader, Self.originalUpgrader(for: context))
         .onChange(of: model.path) { _, path in
           grids.keep(only: Set(path.map(\.projectID)))
         }
@@ -62,6 +63,13 @@ struct RootView: View {
     async let thumbnails: Void = context.thumbnails.trimDiskCache()
     async let originals: Void = context.originals.trimCache()
     _ = await (thumbnails, originals)
+  }
+
+  private static func originalUpgrader(for context: GalleryContext) -> any OriginalUpgrader {
+    #if DEBUG
+    if let demo = LaunchOptions.current.demoOriginalUpgrader { return demo }
+    #endif
+    return StoreOriginalUpgrader(store: context.originals)
   }
 
   @ViewBuilder
