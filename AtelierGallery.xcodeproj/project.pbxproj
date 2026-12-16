@@ -59,6 +59,7 @@
 		686BF1127BC176E544CA92A8 /* RatingEditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C199C685D71254A424BFC8A /* RatingEditorTests.swift */; };
 		6954BF4F07F64E857CBB83E1 /* GalleryContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3FDED3D3BCDD4B020B1F728 /* GalleryContext.swift */; };
 		69CC6B4E2D805600F10D848F /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 628BA3571381A1AA3F77A30B /* AppModel.swift */; };
+		6A3B742AD2BD1B1D895821A5 /* GridFilterMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = F962120A201FA673955966F9 /* GridFilterMenu.swift */; };
 		6D8FA687AE31FCE5DF29D3DD /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EE8963688F674060F647AA1 /* AppModelTests.swift */; };
 		6E7B331CE45FB0A9362AC479 /* DemoServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 599FEDF95FAD720F9BC4FCF1 /* DemoServer.swift */; };
 		72829B27F2127ECCCA1DFA2A /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A765C420BB1B1EA92D0000 /* QRScannerView.swift */; };
@@ -98,6 +99,7 @@
 		C0306121544EF612A7CC06A6 /* GridModelFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1DD74A536B96ED380BF413C /* GridModelFilterTests.swift */; };
 		C1BFF38AD4DC6B2C2FAE7A8D /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48D0476B1543340B5CFDA442 /* ConnectView.swift */; };
 		C4B7236D1EE815B24B70C7F5 /* PNGMetadataFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 165B4BA6815708A9BD1ED48F /* PNGMetadataFilter.swift */; };
+		C4F014FBD50E784F3EC62431 /* GridFilterUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAFF38887CDB29FBE8001F14 /* GridFilterUITests.swift */; };
 		C53DDDAB0DF7B91A60FF4C2B /* GalleryImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A676DCD8DB52B99AC63015CF /* GalleryImage.swift */; };
 		D5E2ED5E0CAD27047C8776A5 /* ViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE6A5A823DA3E2AA9A7A7123 /* ViewerView.swift */; };
 		D7542E4ED656E9DF45112930 /* ShareModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D07CF0FA58EE914F487F8BC1 /* ShareModelTests.swift */; };
@@ -239,6 +241,7 @@
 		E56A29B39E8882A8D99CB479 /* DemoURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoURLProtocol.swift; sourceTree = "<group>"; };
 		E5D0287E0C4ED22556DAD838 /* ThumbnailPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailPipelineTests.swift; sourceTree = "<group>"; };
 		E7F03747F6573F821DC9C4DA /* UpgradeProgressRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradeProgressRing.swift; sourceTree = "<group>"; };
+		EAFF38887CDB29FBE8001F14 /* GridFilterUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridFilterUITests.swift; sourceTree = "<group>"; };
 		EC15C4A60B2194F8504659E8 /* ConnectModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectModel.swift; sourceTree = "<group>"; };
 		EEBAD55D91A1D0652876892D /* OriginalDownloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalDownloadTests.swift; sourceTree = "<group>"; };
 		F3633EB22221FD12F0688FD1 /* GalleryImage+Accessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GalleryImage+Accessibility.swift"; sourceTree = "<group>"; };
@@ -246,6 +249,7 @@
 		F79ACD16B2E6C8CA12026989 /* ProjectsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsModelTests.swift; sourceTree = "<group>"; };
 		F7FB861F05A462A76CE06543 /* ShareControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareControl.swift; sourceTree = "<group>"; };
 		F8C4302D77D20F18757299E4 /* GalleryError+UI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GalleryError+UI.swift"; sourceTree = "<group>"; };
+		F962120A201FA673955966F9 /* GridFilterMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridFilterMenu.swift; sourceTree = "<group>"; };
 		FB0861A1CEFC8BDB77660DB1 /* AtelierGalleryTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AtelierGalleryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		FB94F9F42C5F6DD9EA43E546 /* BackgroundExecution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundExecution.swift; sourceTree = "<group>"; };
 		FE2AAEE1D7047F4B3DA0C2C4 /* RetryAfter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetryAfter.swift; sourceTree = "<group>"; };
@@ -317,6 +321,7 @@
 		3C55EE3ACE653346384356C0 /* Grid */ = {
 			isa = PBXGroup;
 			children = (
+				F962120A201FA673955966F9 /* GridFilterMenu.swift */,
 				BD88BFC19EB3D3B4B918E589 /* GridLayout.swift */,
 				8FC855560FC05689C49947D2 /* GridModel.swift */,
 				384C9EE6D273729DC1CFB555 /* GridModels.swift */,
@@ -509,6 +514,7 @@
 			isa = PBXGroup;
 			children = (
 				26B26483799D1B8AA4CEDDAE /* ConnectUITests.swift */,
+				EAFF38887CDB29FBE8001F14 /* GridFilterUITests.swift */,
 				1EBCE32C4D03CEFF67A04717 /* GridViewerUITests.swift */,
 				7AE14F7E262A27C90871E924 /* RatingUITests.swift */,
 				E406AF3CF52BF8C6AF1F8FD1 /* ShareUITests.swift */,
@@ -717,6 +723,7 @@
 				C53DDDAB0DF7B91A60FF4C2B /* GalleryImage.swift in Sources */,
 				105907A8755341F7E4EB7A66 /* GalleryJSON.swift in Sources */,
 				6625A8ED46567DE97783960C /* GallerySession.swift in Sources */,
+				6A3B742AD2BD1B1D895821A5 /* GridFilterMenu.swift in Sources */,
 				7A58EB387F01623943F73637 /* GridLayout.swift in Sources */,
 				B392159A73094DC9D891C979 /* GridModel.swift in Sources */,
 				9BC8BC7FB92066CE1891C291 /* GridModels.swift in Sources */,
@@ -812,6 +819,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				300B27ECA512EC3ABD02FE45 /* ConnectUITests.swift in Sources */,
+				C4F014FBD50E784F3EC62431 /* GridFilterUITests.swift in Sources */,
 				E200559EFB5015DFC7A4E40B /* GridViewerUITests.swift in Sources */,
 				217BDC41089D1667B71D6337 /* RatingUITests.swift in Sources */,
 				9740DBE2FCC660239245738C /* ShareUITests.swift in Sources */,

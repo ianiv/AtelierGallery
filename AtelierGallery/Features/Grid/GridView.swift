@@ -14,11 +14,17 @@ struct GridView: View {
   @State private var pinchBaseline: CGFloat = 1
 
   var body: some View {
+    @Bindable var app = app
     let layout = GridLayout(width: width, preferredColumns: preferredColumns)
     content(layout)
       .navigationTitle(project.name)
       .navigationSubtitle(subtitle)
       .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          GridFilterMenu(filter: $app.gridFilter)
+        }
+      }
       .safeAreaInset(edge: .bottom) {
         if let bannerError {
           StatusBanner(error: bannerError, isRetrying: model.isLoadingPage) { model.retry() }
@@ -45,6 +51,7 @@ struct GridView: View {
         guard let image, !model.isMostlyVisible(image) else { return }
         position.scrollTo(id: image, anchor: .center)
       }
+      .onChange(of: app.gridFilter, initial: true) { _, filter in model.apply(filter) }
       .onChange(of: model.isProjectGone) { _, gone in
         if gone { app.projectWentAway(named: project.name) }
       }
@@ -142,7 +149,7 @@ struct GridView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
     } else if !model.canLoadMore, let total = model.total {
-      Text(Self.count(total))
+      Text(model.filter.isActive ? "\(Self.filteredCount(model.images.count, of: total)) images" : Self.count(total))
         .font(.footnote)
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity)
@@ -155,6 +162,19 @@ struct GridView: View {
     switch model.loadState {
     case .idle, .loading:
       ProgressView("Loading Images…")
+    case .loaded where model.filter.isActive && model.canLoadMore:
+      ProgressView("Loading Images…")
+    case .loaded where model.filter.isActive:
+      ContentUnavailableView {
+        Label("No Matching Images", systemImage: "line.3.horizontal.decrease.circle")
+      } description: {
+        Text("Nothing in this project matches \(model.filter.summary.replacing(" ", with: "\u{00A0}")).")
+          .accessibilityLabel("Nothing in this project matches \(model.filter.spokenSummary).")
+      } actions: {
+        Button("Show All") { app.gridFilter = GalleryFilter() }
+          .buttonStyle(.glassProminent)
+          .accessibilityIdentifier("grid.filter.clear")
+      }
     case .failed(let error):
       ContentUnavailableView {
         Label(error.title, systemImage: error.symbolName)
@@ -189,13 +209,21 @@ struct GridView: View {
   }
 
   private var subtitle: String {
-    if let total = model.total { return Self.count(total) }
+    if let total = model.total {
+      guard model.filter.isActive, !model.canLoadMore else { return Self.count(total) }
+      return Self.filteredCount(model.images.count, of: total)
+    }
     return project.imageCount.map(Self.count) ?? ""
   }
 
   private var bannerError: GalleryError? {
     guard !model.images.isEmpty, !model.isProjectGone else { return nil }
     return model.error
+  }
+
+  /// "312 of 500".
+  static func filteredCount(_ count: Int, of total: Int) -> String {
+    "\(count.formatted()) of \(total.formatted())"
   }
 
   static func count(_ total: Int) -> String {
