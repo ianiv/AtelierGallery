@@ -5,6 +5,7 @@ struct ServerSettingsView: View {
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var isConfirmingDisconnect = false
+  @AppStorage(ShareSettings.removesMetadataKey) private var removesMetadata = ShareSettings.removesMetadataDefault
 
   var body: some View {
     NavigationStack {
@@ -35,6 +36,17 @@ struct ServerSettingsView: View {
             .accessibilityIdentifier("server.repair")
           } footer: {
             Text("Pair again after resetting the gallery token in Atelier, or to switch to another Mac.")
+          }
+          Section {
+            Toggle("Remove Metadata When Sharing", isOn: $removesMetadata)
+              .accessibilityIdentifier("settings.removeMetadata")
+          } header: {
+            Text("Sharing")
+          } footer: {
+            Text(
+              "Shared images leave out the prompt, model, seed and other settings Atelier saves in them. Color profiles "
+                + "are kept. Touch and hold Share to choose the other way for one image."
+            )
           }
           Section {
             Button("Disconnect", systemImage: "xmark.circle", role: .destructive) {

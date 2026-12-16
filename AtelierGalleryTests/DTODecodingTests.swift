@@ -75,4 +75,9 @@ struct DTODecodingTests {
     let data = try GalleryJSON.encoder().encode(projects)
     #expect(try GalleryJSON.decoder().decode(ProjectList.self, from: data) == projects)
   }
+
+  @Test func decodesTheProjectName() {
+    #expect(ProjectID("TGlyYSBQb3J0cmFpdHM").name == "Lira Portraits")
+    #expect(ProjectID("Q2Fmw6k").name == "Café")
+  }
 }

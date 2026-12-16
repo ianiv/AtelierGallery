@@ -1,36 +1,42 @@
 import SwiftUI
 
-/// Shares the current image's original PNG, or a video's poster frame. The PNG downloads when the share sheet asks
-/// for it; `OriginalDownloadStatus` shows how that is going.
+/// Shares the current image's original PNG, or a video's poster frame, through `ShareModel`. A long press offers to
+/// share once with the opposite of the "Remove Metadata When Sharing" setting.
 struct ShareControl: View {
   let image: GalleryImage
   let project: ProjectID
-  let context: GalleryContext
+  let share: ShareModel
 
-  @State private var preview: Image?
-
-  private var download: OriginalDownload {
-    context.originals.downloads.download(for: image.id, in: project)
-  }
+  @AppStorage(ShareSettings.removesMetadataKey) private var removesMetadata = ShareSettings.removesMetadataDefault
 
   var body: some View {
-    let item = OriginalPNG(image: image, project: project, cached: download.file, store: context.originals)
-    let title = image.isVideo ? "Poster Frame · \(item.filename)" : item.filename
-    ShareLink(item: item, preview: SharePreview(title, image: preview ?? Image(systemName: "photo"))) {
-      Label(Self.title(for: image), systemImage: "square.and.arrow.up")
+    Button(Self.title(for: image), systemImage: "square.and.arrow.up") {
+      share.start(image, in: project, removingMetadata: removesMetadata)
+    }
+    .disabled(!share.isIdle)
+    .background(ShareAnchor(presenter: share.presenter))
+    .contextMenu {
+      Button(Self.alternateTitle(for: image, removesMetadata: removesMetadata), systemImage: "square.and.arrow.up") {
+        share.start(image, in: project, removingMetadata: !removesMetadata)
+      }
+      .accessibilityIdentifier("viewer.shareAlternate")
     }
     .accessibilityIdentifier("viewer.share")
-    .task(id: image.id) {
-      preview = nil
-      _ = await context.originals.cachedFile(for: image.id, in: project)
-      let key = context.thumbnailKey(image.id, in: project, size: .small)
-      if let thumbnail = try? await context.thumbnails.image(for: key, maxPixel: 512) {
-        preview = Image(uiImage: thumbnail)
-      }
-    }
   }
 
   static func title(for image: GalleryImage) -> String {
     image.isVideo ? "Share Poster Frame" : "Share"
   }
+
+  /// The context menu's one-off choice: the opposite of the setting.
+  static func alternateTitle(for image: GalleryImage, removesMetadata: Bool) -> String {
+    let subject = image.isVideo ? "Share Poster Frame" : "Share"
+    return removesMetadata ? "\(subject) with Metadata" : "\(subject) without Metadata"
+  }
+}
+
+/// The app setting for removing metadata from shared originals.
+enum ShareSettings {
+  static let removesMetadataKey = "removesMetadataWhenSharing"
+  static let removesMetadataDefault = true
 }

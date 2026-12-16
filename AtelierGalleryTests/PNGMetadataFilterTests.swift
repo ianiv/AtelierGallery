@@ -7,7 +7,7 @@ import Testing
 
 struct PNGMetadataFilterTests {
   /// A demo original plus every other kind of chunk the filter must drop.
-  static func metadataPNG(side: Int = 64) throws -> Data {
+  nonisolated static func metadataPNG(side: Int = 64) throws -> Data {
     let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let context = try #require(
       CGContext(

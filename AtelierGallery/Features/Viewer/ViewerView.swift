@@ -7,13 +7,19 @@ struct ViewerView: View {
   let zoomNamespace: Namespace.ID
 
   @Environment(AppModel.self) private var app
+  @Environment(\.scenePhase) private var scenePhase
   @State private var modelBox = LazyBox<ViewerModel>()
+  @State private var shareBox = LazyBox<ShareModel>()
   @State private var safeArea = EdgeInsets()
   /// Set by Try Again after an original failed; the view fetches it for as long as the viewer is open.
   @State private var originalRequest: OriginalKey?
 
   private var model: ViewerModel {
     modelBox { ViewerModel(grid: grid, start: start) }
+  }
+
+  private var share: ShareModel {
+    shareBox { ShareModel(context: context) }
   }
 
   var body: some View {
@@ -27,20 +33,20 @@ struct ViewerView: View {
       .toolbarVisibility(model.isChromeHidden ? .hidden : .visible, for: .navigationBar)
       .persistentSystemOverlays(model.isChromeHidden ? .hidden : .automatic)
       .overlay(alignment: .top) {
-        if let current = model.current, let download = currentDownload, download.isActive {
+        if let current = model.current, let download = currentDownload, download.isActive, share.isIdle {
           OriginalDownloadStatus(download: download, isPoster: current.isVideo)
             .padding(.top, 8)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
       }
-      .animation(.smooth, value: currentDownload?.isActive ?? false)
+      .animation(.smooth, value: (currentDownload?.isActive ?? false) && share.isIdle)
       .overlay(alignment: .bottom) {
         VStack(spacing: 0) {
           if let pageError = model.pageError {
             StatusBanner(error: pageError, isRetrying: model.grid.isLoadingPage) { model.grid.retry() }
               .transition(.move(edge: .bottom).combined(with: .opacity))
           }
-          if let current = model.current, let error = currentDownload?.error {
+          if let current = model.current, let error = currentDownload?.error, share.isIdle {
             StatusBanner(error: error) {
               originalRequest = OriginalKey(project: model.grid.project, image: current.id)
             }
@@ -55,6 +61,12 @@ struct ViewerView: View {
         .animation(.smooth, value: model.pageError)
         .animation(.smooth, value: currentDownload?.error)
       }
+      .sheet(
+        isPresented: Binding(get: { share.isShowingModal }, set: { _ in }),
+        onDismiss: { share.modalDidDismiss() },
+        content: { ShareProgressView(share: share) }
+      )
+      .onChange(of: scenePhase, initial: true) { share.isSceneActive = scenePhase == .active }
       .inspector(isPresented: $model.isShowingInfo) {
         Group {
           if let image = model.current {
@@ -82,6 +94,7 @@ struct ViewerView: View {
       }
       .onChange(of: model.isChromeHidden) { _, hidden in app.hidesStatusBar = hidden }
       .onDisappear {
+        share.cancel()
         app.hidesStatusBar = false
         currentDownload?.dismissError()
       }
@@ -146,7 +159,7 @@ struct ViewerView: View {
     GlassEffectContainer(spacing: 16) {
       HStack(spacing: 16) {
         if let current = model.current {
-          ShareControl(image: current, project: model.grid.project, context: context)
+          ShareControl(image: current, project: model.grid.project, share: share)
             .id(current.id)
         }
         Spacer(minLength: 0)
