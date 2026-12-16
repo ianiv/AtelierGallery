@@ -144,14 +144,19 @@ struct GridModelTests {
     let model = model(project)
     let first = Task { await model.loadFirstPage() }
     await project.waitUntilHolding()
-    async let second: Void = model.loadNextPage()
-    model.noteVisible([])
-    #expect(model.isLoadingPage)
     project.release()
     await first.value
-    await second
-    #expect(project.cursors == [nil])
-    #expect(model.images.count == GridModel.pageSize)
+
+    let second = Task { await model.loadNextPage() }
+    await project.waitUntilHolding()
+    #expect(model.isLoadingPage)
+    let nearTheEnd = (190..<200).map { FakeProject.image($0).id }
+    model.noteVisible(nearTheEnd)
+    model.noteViewing(nearTheEnd[9])
+    project.release()
+    await second.value
+    #expect(project.cursors == [nil, "200"])
+    #expect(model.images.count == 2 * GridModel.pageSize)
   }
 
   @Test func scrollingNearTheEndLoadsTheNextPage() async {
@@ -242,6 +247,13 @@ struct GridModelTests {
     #expect(model.images.count == 800)
     #expect(await model.ensureLoaded(ImageID("missing")) == false)
     #expect(model.images.count == 1000)
+  }
+
+  @Test func ensureLoadedGivesUpWhenAPageBringsNothing() async {
+    struct Unexpected: Error {}
+    let model = model(FakeProject(count: 10, failure: Unexpected()))
+    #expect(await model.ensureLoaded(FakeProject.image(5).id) == false)
+    #expect(model.error == nil)
   }
 
   @Test func viewerPagingNearTheEndLoadsMore() async {

@@ -38,7 +38,7 @@ final class GridModel {
   @ObservationIgnored private var hasLoadedFirstPage = false
   @ObservationIgnored private var pageTask: Task<Void, Never>?
   @ObservationIgnored private var generation = 0
-  @ObservationIgnored private(set) var visibleIDs: Set<ImageID> = []
+  @ObservationIgnored private var mostlyVisibleIDs: Set<ImageID> = []
   @ObservationIgnored private var visibleRange: ClosedRange<Int>?
   @ObservationIgnored private var prefetchedRange: Range<Int>?
   @ObservationIgnored private let loadPage: PageLoader
@@ -77,7 +77,7 @@ final class GridModel {
     if case .failed(let error) = loadState { error } else { nil }
   }
 
-  var isLoadingPage: Bool { pageTask != nil }
+  var isLoadingPage: Bool { loadState == .loading }
 
   var canLoadMore: Bool {
     !isProjectGone && (!hasLoadedFirstPage || nextCursor != nil)
@@ -129,12 +129,15 @@ final class GridModel {
     await task.value
   }
 
-  /// Pages in until `image` is loaded, for a viewer opened on an image the grid hasn't reached.
+  /// Pages in until `image` is loaded, for a viewer opened on an image the grid hasn't reached. Gives up when a
+  /// page brings neither images nor a new cursor, as after a failure that isn't a `GalleryError`.
   @discardableResult
   func ensureLoaded(_ image: ImageID) async -> Bool {
     while indices[image] == nil {
       guard canLoadMore, error == nil, !Task.isCancelled else { return false }
+      let before = (count: images.count, cursor: nextCursor)
       await loadNextPage()
+      if indices[image] == nil, images.count == before.count, nextCursor == before.cursor { return false }
     }
     return true
   }
@@ -143,7 +146,6 @@ final class GridModel {
 
   /// Called as cells scroll into view: loads ahead and prefetches the next screens in the direction of travel.
   func noteVisible(_ ids: [ImageID]) {
-    visibleIDs = Set(ids)
     let positions = ids.compactMap { indices[$0] }
     guard let first = positions.min(), let last = positions.max() else { return }
     let movingUp = visibleRange.map { first < $0.lowerBound } ?? false
@@ -165,8 +167,13 @@ final class GridModel {
     cancelPrefetches()
   }
 
-  func isVisible(_ image: ImageID) -> Bool {
-    visibleIDs.contains(image)
+  /// Called with the cells that are at least mostly on screen.
+  func noteMostlyVisible(_ ids: [ImageID]) {
+    mostlyVisibleIDs = Set(ids)
+  }
+
+  func isMostlyVisible(_ image: ImageID) -> Bool {
+    mostlyVisibleIDs.contains(image)
   }
 
   /// The first image on screen, used to keep the grid anchored when its column count changes.

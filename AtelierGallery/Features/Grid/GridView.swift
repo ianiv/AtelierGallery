@@ -36,7 +36,7 @@ struct GridView: View {
         position.scrollTo(id: anchor, anchor: .top)
       }
       .onChange(of: model.focusedImage) { _, image in
-        guard let image, !model.isVisible(image) else { return }
+        guard let image, !model.isMostlyVisible(image) else { return }
         position.scrollTo(id: image, anchor: .center)
       }
       .onChange(of: model.isProjectGone) { _, gone in
@@ -83,6 +83,7 @@ struct GridView: View {
     }
     .scrollPosition($position)
     .onScrollTargetVisibilityChange(idType: ImageID.self, threshold: 0.1) { model.noteVisible($0) }
+    .onScrollTargetVisibilityChange(idType: ImageID.self, threshold: 0.9) { model.noteMostlyVisible($0) }
     .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     .scrollEdgeEffectStyle(.soft, for: .top)
     .simultaneousGesture(pinch)
