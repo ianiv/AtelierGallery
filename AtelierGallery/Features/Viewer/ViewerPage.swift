@@ -62,6 +62,7 @@ struct ViewerPage: View {
     )
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(image.accessibilitySummary)
+    .accessibilityValue(isShowingOriginal ? "Full resolution" : "")
     .accessibilityHint(image.prompt)
     .accessibilityAddTraits(.isImage)
     .overlay {
@@ -74,7 +75,7 @@ struct ViewerPage: View {
       }
     }
     .overlay(alignment: .topTrailing) {
-      if let upgradeProgress, !isStoreDownloadVisible {
+      if let upgradeProgress {
         UpgradeProgressRing(progress: upgradeProgress)
           .padding(.top, safeArea.top + 12)
           .padding(.trailing, safeArea.trailing + 16)
@@ -92,13 +93,16 @@ struct ViewerPage: View {
       await upgrade()
       wantsOriginal = false
     }
+    .onChange(of: storeDownload.file != nil) { _, isReady in
+      if isReady, isCurrent, gate.isPastThreshold { wantsOriginal = true }
+    }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("viewer.page.\(image.id.rawValue)")
   }
 
-  /// The viewer shows a store download in its own status capsule, so the ring would repeat it.
-  private var isStoreDownloadVisible: Bool {
-    context.originals.downloads.download(for: image.id, in: project).isActive
+  /// Share and the viewer's Try Again download the original outside the zoom gate.
+  private var storeDownload: OriginalDownload {
+    context.originals.downloads.download(for: image.id, in: project)
   }
 
   private func loadLarge() async {
@@ -120,13 +124,16 @@ struct ViewerPage: View {
   }
 
   private func upgrade() async {
-    guard let maxPixel else { return }
+    guard let maxPixel, !isShowingOriginal else { return }
     let progress = $upgradeProgress
-    progress.wrappedValue = 0
-    defer { progress.wrappedValue = nil }
+    let isRunning = UpgradeFlag()
+    defer {
+      isRunning.value = false
+      progress.wrappedValue = nil
+    }
     do {
       let original = try await upgrader.originalImage(for: image, in: project, maxPixel: maxPixel) { fraction in
-        if progress.wrappedValue != nil { progress.wrappedValue = fraction }
+        if isRunning.value { progress.wrappedValue = fraction }
       }
       if let original {
         displayed = original
@@ -136,4 +143,9 @@ struct ViewerPage: View {
       gate.reset()
     }
   }
+}
+
+/// Stops a late progress report from bringing back the ring after the upgrade has returned.
+private final class UpgradeFlag {
+  var value = true
 }

@@ -87,6 +87,21 @@ final class ShareUITests: XCTestCase {
     XCTAssertFalse(error.exists)
   }
 
+  @MainActor func testTryAgainUpgradesTheZoomedImage() throws {
+    let app = launch(["-AGRoute", "viewer:\(Self.project)/12996", "-AGDemoScenario", "flaky-original"])
+    let page = element(app, "viewer.page.12996")
+    XCTAssertTrue(page.waitForExistence(timeout: 10))
+    sleep(1)
+    page.doubleTap()
+    let error = element(app, "viewer.originalError")
+    XCTAssertTrue(error.waitForExistence(timeout: 20))
+
+    app.buttons["banner.retry"].tap()
+    let original = app.descendants(matching: .any).matching(NSPredicate(format: "value == 'Full resolution'"))
+    XCTAssertTrue(original.firstMatch.waitForExistence(timeout: 15), "The zoomed page should switch to the original")
+    save("share-retry-upgraded")
+  }
+
   @MainActor func testVideoSharesItsPosterFrame() throws {
     let app = launch(["-AGRoute", "viewer:\(Self.project)/12984"])
     let share = app.buttons["viewer.share"]

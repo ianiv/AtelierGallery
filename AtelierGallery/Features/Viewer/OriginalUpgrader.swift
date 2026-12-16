@@ -5,7 +5,7 @@ import UIKit
 nonisolated protocol OriginalUpgrader: Sendable {
   /// The original, downsampled so its longer side is at most `maxPixel`, or nil to keep the large thumbnail.
   ///
-  /// Call `progress` with the fraction done, from 0 to 1; the page shows it in a ring until this returns.
+  /// Call `progress` with the fraction done, from 0 to 1; the page shows a ring from the first call until this returns.
   /// The viewer cancels the call when the user pages to another image or leaves the viewer.
   func originalImage(
     for image: GalleryImage,

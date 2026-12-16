@@ -11,6 +11,8 @@ nonisolated enum DemoScenario: String, Sendable, CaseIterable {
   case busy
   /// Each original is refused as busy a couple of times, then served.
   case busyOriginal = "busy-original"
+  /// Each original is refused as busy until the app gives up once, then served when it tries again.
+  case flakyOriginal = "flaky-original"
   case slow
   /// Projects load, but every page of images times out.
   case pagesOffline = "pages-offline"

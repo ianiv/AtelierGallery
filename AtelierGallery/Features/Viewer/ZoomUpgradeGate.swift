@@ -13,6 +13,7 @@ final class ZoomUpgradeGate {
 
   private(set) var isArmed = false
   private(set) var hasFired = false
+  @ObservationIgnored private(set) var scale: CGFloat = 1
 
   @ObservationIgnored let threshold: CGFloat
   @ObservationIgnored let hold: Duration
@@ -28,7 +29,11 @@ final class ZoomUpgradeGate {
     self.clock = clock
   }
 
+  /// Whether the image is zoomed at least as far as the threshold right now, whether or not the gate has fired.
+  var isPastThreshold: Bool { scale >= threshold }
+
   func update(scale: CGFloat) {
+    self.scale = scale
     let armed = !hasFired && scale >= threshold
     if armed != isArmed { isArmed = armed }
   }

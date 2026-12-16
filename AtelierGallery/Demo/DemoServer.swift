@@ -23,6 +23,8 @@ nonisolated struct DemoServer: Sendable {
 
   /// In the busy-original scenario, how many times each original is refused before it is served.
   static let busyOriginalRefusals = 2
+  /// In the flaky-original scenario, one more refusal than the app's retries.
+  static let flakyOriginalRefusals = OriginalStore.maxRetries + 1
 
   let scenario: DemoScenario
   let latency: Duration
@@ -143,7 +145,13 @@ nonisolated struct DemoServer: Sendable {
   private func original(at index: Int, in project: DemoFixtures.Project) -> DemoResponse {
     let image = DemoFixtures.image(at: index, in: project)
     let requests = originalRequests.count("\(project.id)/\(image.id)")
-    if scenario == .busy || (scenario == .busyOriginal && requests <= Self.busyOriginalRefusals) {
+    let refusals =
+      switch scenario {
+      case .busyOriginal: Self.busyOriginalRefusals
+      case .flakyOriginal: Self.flakyOriginalRefusals
+      default: 0
+      }
+    if scenario == .busy || requests <= refusals {
       var response = error(503, "busy", "Atelier is rendering other originals.")
       response.headers["Retry-After"] = scenario == .busy ? "2" : "1"
       return response
@@ -205,6 +213,7 @@ nonisolated struct DemoServer: Sendable {
     }
   }
 }
+
 /// Counts requests per path, shared by every copy of a `DemoServer`.
 private nonisolated final class RequestCounter: Sendable {
   private let counts = Mutex<[String: Int]>([:])
