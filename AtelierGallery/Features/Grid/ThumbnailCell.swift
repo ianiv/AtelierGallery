@@ -1,0 +1,52 @@
+import SwiftUI
+
+/// A square grid cell. Deliberately plain: no glass or blur, so thousands of cells scroll cheaply.
+struct ThumbnailCell: View {
+  let image: GalleryImage
+  let pipeline: ThumbnailPipeline
+  let key: ThumbnailKey
+  let maxPixel: Int
+
+  var body: some View {
+    Color.clear
+      .aspectRatio(1, contentMode: .fit)
+      .overlay {
+        ThumbnailImage(pipeline: pipeline, key: key, maxPixel: maxPixel)
+      }
+      .overlay(alignment: .bottomTrailing) {
+        if image.isVideo {
+          VideoBadge(duration: image.video?.durationSeconds)
+            .padding(4)
+        }
+      }
+      .clipped()
+      .contentShape(.rect)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(image.isVideo ? "Video" : "Image")
+      .accessibilityValue(image.prompt)
+      .accessibilityAddTraits(.isButton)
+  }
+}
+
+struct VideoBadge: View {
+  let duration: Double?
+
+  var body: some View {
+    HStack(spacing: 3) {
+      Image(systemName: "play.fill")
+        .font(.system(size: 8, weight: .bold))
+      if let duration {
+        Text(Self.format(duration))
+          .font(.caption2.weight(.semibold).monospacedDigit())
+      }
+    }
+    .foregroundStyle(.white)
+    .padding(.horizontal, 5)
+    .padding(.vertical, 2)
+    .background(.black.opacity(0.55), in: .capsule)
+  }
+
+  static func format(_ seconds: Double) -> String {
+    Duration.seconds(max(seconds, 0).rounded(.up)).formatted(.time(pattern: .minuteSecond))
+  }
+}

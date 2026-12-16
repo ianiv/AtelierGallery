@@ -30,6 +30,16 @@ struct AppModelTests {
     #expect(model.connection.server == nil)
   }
 
+  @Test func aProjectGoneReturnsToTheRefreshedList() throws {
+    let model = makeModel()
+    let project = try GalleryJSON.decoder().decode(ProjectList.self, from: Data(Fixtures.projects.utf8)).projects[0]
+    model.path = [.project(project), .viewer(project.id, start: ImageID("4211"))]
+    model.projectWentAway(named: project.name)
+    #expect(model.path.isEmpty)
+    #expect(model.notice?.contains("Lira") == true)
+    #expect(model.projectsReloadRequest == 1)
+  }
+
   @Test func badLinksRaiseAnAlert() {
     let model = makeModel()
     model.handleOpenURL(URL(string: "ateliergallery://connect?v=9")!)

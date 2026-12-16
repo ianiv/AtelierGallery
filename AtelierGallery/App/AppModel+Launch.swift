@@ -4,6 +4,7 @@ extension AppModel {
   static func launch() -> AppModel {
     #if DEBUG
     let options = LaunchOptions.current
+    if let columns = options.columns { UserDefaults.standard.set(columns, forKey: GridLayout.columnsKey) }
     if options.isDemo { return demo(options) }
     let connection = ConnectionStore()
     if options.reset { connection.disconnect() }

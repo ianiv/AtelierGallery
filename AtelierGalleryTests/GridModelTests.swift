@@ -1,0 +1,217 @@
+import Foundation
+import Synchronization
+import Testing
+
+@testable import AtelierGallery
+
+/// Serves a project of `count` images in pages, recording each request's cursor.
+nonisolated final class FakeProject: Sendable {
+  let count: Int
+  private let state = Mutex<(cursors: [String?], gate: CheckedContinuation<Void, Never>?, holds: Bool)>(([], nil, false))
+  private let overlap: Int
+  private let failure: (any Error)?
+
+  init(count: Int, overlap: Int = 0, failure: (any Error)? = nil, holdsRequests: Bool = false) {
+    self.count = count
+    self.overlap = overlap
+    self.failure = failure
+    state.withLock { $0.holds = holdsRequests }
+  }
+
+  var cursors: [String?] { state.withLock { $0.cursors } }
+  var isHolding: Bool { state.withLock { $0.gate != nil } }
+
+  static func image(_ index: Int) -> GalleryImage {
+    GalleryImage(
+      id: ImageID(String(100_000 - index)),
+      kind: .image,
+      width: 1024,
+      height: 1024,
+      createdAt: Date(timeIntervalSince1970: 1_797_000_000 - Double(index)),
+      prompt: "Image \(index)",
+      negativePrompt: "",
+      model: "H3 Image",
+      seed: index,
+      rating: 0,
+      isVideo: false,
+      video: nil,
+      isDepthMap: false
+    )
+  }
+
+  func page(cursor: String?, limit: Int) async throws -> ImagePage {
+    let holds = state.withLock {
+      $0.cursors.append(cursor)
+      return $0.holds
+    }
+    if holds {
+      await withCheckedContinuation { continuation in state.withLock { $0.gate = continuation } }
+    }
+    if let failure { throw failure }
+    let start = max((cursor.flatMap(Int.init) ?? 0) - overlap, 0)
+    let end = min(start + limit, count)
+    let images = (start..<end).map(Self.image)
+    return ImagePage(images: images, nextCursor: end < count ? String(end) : nil, total: count)
+  }
+
+  func release() {
+    let gate = state.withLock { state -> CheckedContinuation<Void, Never>? in
+      defer { state.gate = nil }
+      return state.gate
+    }
+    gate?.resume()
+  }
+
+  func waitUntilHolding() async {
+    while !isHolding { await Task.yield() }
+  }
+}
+
+final class PrefetchLog {
+  var batches: [[ImageID]] = []
+}
+
+@MainActor
+struct GridModelTests {
+  private func model(_ project: FakeProject, prefetches: PrefetchLog? = nil) -> GridModel {
+    GridModel(
+      project: ProjectID("TGlyYQ"),
+      loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
+      prefetch: { ids, _ in prefetches?.batches.append(ids) }
+    )
+  }
+
+  @Test func loadsTheFirstPage() async {
+    let project = FakeProject(count: 500)
+    let model = model(project)
+    await model.loadFirstPage()
+    #expect(model.images.count == GridModel.pageSize)
+    #expect(model.total == 500)
+    #expect(model.loadState == .loaded)
+    #expect(model.canLoadMore)
+    #expect(project.cursors == [nil])
+  }
+
+  @Test func pagesThroughToTheEnd() async {
+    let project = FakeProject(count: 450)
+    let model = model(project)
+    await model.loadFirstPage()
+    await model.loadNextPage()
+    await model.loadNextPage()
+    await model.loadNextPage()
+    #expect(model.images.count == 450)
+    #expect(!model.canLoadMore)
+    #expect(project.cursors == [nil, "200", "400"])
+    #expect(model.images.map(\.id) == (0..<450).map { FakeProject.image($0).id })
+  }
+
+  @Test func dropsImagesAlreadyLoaded() async {
+    let project = FakeProject(count: 300, overlap: 50)
+    let model = model(project)
+    await model.loadFirstPage()
+    await model.loadNextPage()
+    #expect(model.images.count == 300)
+    #expect(Set(model.images.map(\.id)).count == 300)
+    #expect(model.index(of: FakeProject.image(299).id) == 299)
+  }
+
+  @Test func onlyOnePageLoadsAtATime() async {
+    let project = FakeProject(count: 1000, holdsRequests: true)
+    let model = model(project)
+    let first = Task { await model.loadFirstPage() }
+    await project.waitUntilHolding()
+    async let second: Void = model.loadNextPage()
+    model.noteVisible([])
+    #expect(model.isLoadingPage)
+    project.release()
+    await first.value
+    await second
+    #expect(project.cursors == [nil])
+    #expect(model.images.count == GridModel.pageSize)
+  }
+
+  @Test func scrollingNearTheEndLoadsTheNextPage() async {
+    let project = FakeProject(count: 1000)
+    let model = model(project)
+    await model.loadFirstPage()
+
+    model.noteVisible((100..<120).map { FakeProject.image($0).id })
+    #expect(!model.isLoadingPage)
+
+    model.noteVisible((125..<145).map { FakeProject.image($0).id })
+    #expect(model.isLoadingPage)
+    model.noteVisible((126..<146).map { FakeProject.image($0).id })
+    await model.loadNextPage()
+    #expect(project.cursors == [nil, "200"])
+    #expect(model.images.count == 400)
+  }
+
+  @Test func prefetchesTheNextTwoScreens() async {
+    let prefetches = PrefetchLog()
+    let model = model(FakeProject(count: 500), prefetches: prefetches)
+    model.thumbnailSpec = GridThumbnailSpec(cellPixels: 300)
+    await model.loadFirstPage()
+
+    model.noteVisible((10..<30).map { FakeProject.image($0).id })
+    #expect(prefetches.batches.last == (30..<70).map { FakeProject.image($0).id })
+
+    model.noteVisible((10..<30).map { FakeProject.image($0).id })
+    #expect(prefetches.batches.count == 1)
+
+    model.noteVisible((5..<25).map { FakeProject.image($0).id })
+    #expect(prefetches.batches.last == (0..<5).reversed().map { FakeProject.image($0).id })
+  }
+
+  @Test func projectNotFoundMarksTheProjectGone() async {
+    let model = model(FakeProject(count: 10, failure: GalleryError.notFound(code: "project_not_found")))
+    await model.loadFirstPage()
+    #expect(model.isProjectGone)
+    #expect(model.error == .notFound(code: "project_not_found"))
+    #expect(!model.canLoadMore)
+  }
+
+  @Test func otherFailuresStopAutomaticLoadsUntilRetry() async {
+    let project = FakeProject(count: 10, failure: GalleryError.unreachable(.timedOut))
+    let model = model(project)
+    await model.loadFirstPage()
+    #expect(!model.isProjectGone)
+    #expect(model.error == .unreachable(.timedOut))
+
+    model.noteVisible([])
+    #expect(!model.isLoadingPage)
+    model.retry()
+    #expect(model.isLoadingPage)
+    await model.loadNextPage()
+    #expect(project.cursors == [nil, nil])
+  }
+
+  @Test func ensureLoadedPagesUntilTheImageArrives() async {
+    let project = FakeProject(count: 1000)
+    let model = model(project)
+    #expect(await model.ensureLoaded(FakeProject.image(650).id))
+    #expect(model.images.count == 800)
+    #expect(await model.ensureLoaded(ImageID("missing")) == false)
+    #expect(model.images.count == 1000)
+  }
+
+  @Test func viewerPagingNearTheEndLoadsMore() async {
+    let project = FakeProject(count: 1000)
+    let model = model(project)
+    await model.loadFirstPage()
+    model.noteViewing(FakeProject.image(150).id)
+    #expect(model.focusedImage == FakeProject.image(150).id)
+    #expect(!model.isLoadingPage)
+    model.noteViewing(FakeProject.image(195).id)
+    #expect(model.isLoadingPage)
+  }
+
+  @Test func refreshReplacesTheList() async {
+    let project = FakeProject(count: 500)
+    let model = model(project)
+    await model.loadFirstPage()
+    await model.loadNextPage()
+    await model.refresh()
+    #expect(model.images.count == GridModel.pageSize)
+    #expect(project.cursors == [nil, "200", nil])
+  }
+}

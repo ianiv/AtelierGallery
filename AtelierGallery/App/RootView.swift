@@ -3,6 +3,8 @@ import SwiftUI
 struct RootView: View {
   @Environment(AppModel.self) private var model
   @Environment(\.scenePhase) private var scenePhase
+  @Namespace private var zoomNamespace
+  @State private var grids = GridModels()
 
   var body: some View {
     @Bindable var bindable = model
@@ -15,6 +17,9 @@ struct RootView: View {
             }
         }
         .id(ObjectIdentifier(context))
+        .onChange(of: model.path) { _, path in
+          grids.keep(only: Set(path.map(\.projectID)))
+        }
         .task(id: ObjectIdentifier(context)) {
           async let verified: Void = model.verifyIfNeeded()
           async let purged: Void = model.connection.purgeStaleCaches()
@@ -56,7 +61,12 @@ struct RootView: View {
   private func destination(for route: Route, context: GalleryContext) -> some View {
     switch route {
     case .project(let project):
-      ProjectPlaceholderView(project: project, context: context)
+      GridView(
+        project: project,
+        context: context,
+        model: grids.model(for: project.id, context: context),
+        zoomNamespace: zoomNamespace
+      )
     case .viewer(_, let image):
       ContentUnavailableView("Image \(image.rawValue)", systemImage: "photo")
     }
