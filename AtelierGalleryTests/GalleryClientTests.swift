@@ -41,12 +41,24 @@ struct GalleryClientTests {
 
   @Test func rejectsOtherAPIs() async {
     let server = StubServer { _ in .json(#"{"status":"ok"}"#) }
-    await expectError(.incompatibleAPI(api: "unknown API", version: 0)) { _ = try await server.client.info() }
+    await expectError(.incompatibleAPI(api: "", version: 0)) { _ = try await server.client.info() }
+    let error = GalleryError.incompatibleAPI(api: "", version: 0)
+    #expect(error.isOtherAPI)
+    #expect(error.explanation == "This server isn't an Atelier gallery.")
+    #expect(!error.explanation.contains("version"))
+    #expect(!GalleryError.incompatibleAPI(api: ServerInfo.expectedAPI, version: 2).isOtherAPI)
   }
 
   @Test func infoNotFoundMeansGalleryDisabled() async {
     let server = StubServer { _ in StubResponse(status: 404) }
     await expectError(.galleryDisabled) { _ = try await server.client.info() }
+  }
+
+  @Test func projectsNotFoundMeansGalleryDisabled() async {
+    let bare = StubServer { _ in StubResponse(status: 404) }
+    await expectError(.galleryDisabled) { _ = try await bare.client.projects() }
+    let coded = StubServer { _ in .json(Fixtures.error("not_found", "Not found."), status: 404) }
+    await expectError(.galleryDisabled) { _ = try await coded.client.projects() }
   }
 
   @Test func emptyBodied401And403() async {
@@ -62,7 +74,7 @@ struct GalleryClientTests {
       _ = try await server.client.images(in: ProjectID("Z29uZQ"))
     }
     let bare = StubServer { _ in StubResponse(status: 404) }
-    await expectError(.notFound(code: "not_found")) { _ = try await bare.client.projects() }
+    await expectError(.notFound(code: "not_found")) { _ = try await bare.client.images(in: ProjectID("eA")) }
   }
 
   @Test func badRequestAndServerErrorsCarryTheMessage() async {

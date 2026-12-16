@@ -26,6 +26,11 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
 
   var isProjectGone: Bool { self == .notFound(code: "project_not_found") }
 
+  /// The server answered, but with some other API than Atelier's gallery.
+  var isOtherAPI: Bool {
+    if case .incompatibleAPI(let api, _) = self { api != ServerInfo.expectedAPI } else { false }
+  }
+
   var title: String {
     switch self {
     case .notOnTailnet: "Mac Not Found"
@@ -39,7 +44,7 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
     case .busy: "Mac Is Busy"
     case .badRequest: "Request Not Understood"
     case .server: "Atelier Had a Problem"
-    case .incompatibleAPI: "Update Needed"
+    case .incompatibleAPI: isOtherAPI ? "Not an Atelier Gallery" : "Update Needed"
     case .invalidResponse: "Unexpected Response"
     case .storageFailure: "Couldn't Save File"
     }
@@ -71,6 +76,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
       message.isEmpty ? "Atelier didn't understand a request from this app." : message
     case .server(let status, let message):
       message.isEmpty ? "Atelier returned an error (HTTP \(status))." : message
+    case .incompatibleAPI where isOtherAPI:
+      "This server isn't an Atelier gallery."
     case .incompatibleAPI(let api, let version):
       "This Mac offers \(api) version \(version), which this version of Atelier Gallery doesn't support."
     case .invalidResponse(let detail):
@@ -101,6 +108,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
       "Go back and refresh."
     case .busy:
       "Wait a moment, then try again."
+    case .incompatibleAPI where isOtherAPI:
+      "Check the address, then pair again with the code shown in Atelier's Gallery app settings."
     case .incompatibleAPI:
       "Update Atelier and Atelier Gallery to their latest versions."
     case .badRequest, .server, .invalidResponse:
@@ -111,7 +120,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
   }
 
   /// Maps an HTTP error status. 401 and 403 from the server's header gate may come with an empty body.
-  init(status: Int, body: Data, retryAfter: String?, isInfoRequest: Bool, now: Date = .now) {
+  /// `notFoundMeansDisabled` is for routes that exist whenever the gallery is on, so a 404 there means it's off.
+  init(status: Int, body: Data, retryAfter: String?, notFoundMeansDisabled: Bool, now: Date = .now) {
     let detail = try? GalleryJSON.decoder().decode(APIErrorBody.self, from: body).error
     let message = detail?.message ?? ""
     switch status {
@@ -121,7 +131,7 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
       self = .unauthorized
     case 403:
       self = .forbidden
-    case 404 where isInfoRequest:
+    case 404 where notFoundMeansDisabled:
       self = .galleryDisabled
     case 404:
       self = .notFound(code: detail?.code ?? "not_found")

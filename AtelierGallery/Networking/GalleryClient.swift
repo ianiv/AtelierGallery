@@ -14,21 +14,21 @@ nonisolated final class GalleryClient: Sendable {
   /// Also checks that the server speaks a version of the API this app understands.
   @concurrent func info() async throws -> ServerInfo {
     let request = makeRequest(["info"], timeout: GallerySession.infoTimeout)
-    let data = try await data(for: request, isInfoRequest: true)
+    let data = try await data(for: request, notFoundMeansDisabled: true)
     struct Probe: Decodable {
       let api: String?
       let version: Int?
     }
     let probe = try decode(Probe.self, from: data)
     guard probe.api == ServerInfo.expectedAPI, probe.version == ServerInfo.supportedVersion else {
-      throw GalleryError.incompatibleAPI(api: probe.api ?? "unknown API", version: probe.version ?? 0)
+      throw GalleryError.incompatibleAPI(api: probe.api ?? "", version: probe.version ?? 0)
     }
     return try decode(ServerInfo.self, from: data)
   }
 
   /// Newest first.
   @concurrent func projects() async throws -> [ProjectSummary] {
-    let data = try await data(for: makeRequest(["projects"]), isInfoRequest: false)
+    let data = try await data(for: makeRequest(["projects"]), notFoundMeansDisabled: true)
     return try decode(ProjectList.self, from: data).projects
   }
 
@@ -36,12 +36,12 @@ nonisolated final class GalleryClient: Sendable {
     var query = [URLQueryItem(name: "limit", value: String(min(max(limit, 1), 500)))]
     if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
     let request = makeRequest(["projects", project.rawValue, "images"], query: query)
-    return try decode(ImagePage.self, from: try await data(for: request, isInfoRequest: false))
+    return try decode(ImagePage.self, from: try await data(for: request, notFoundMeansDisabled: false))
   }
 
   @concurrent func image(_ image: ImageID, in project: ProjectID) async throws -> GalleryImage {
     let request = makeRequest(["projects", project.rawValue, "images", image.rawValue])
-    return try decode(GalleryImage.self, from: try await data(for: request, isInfoRequest: false))
+    return try decode(GalleryImage.self, from: try await data(for: request, notFoundMeansDisabled: false))
   }
 
   /// JPEG bytes, undecoded.
@@ -51,7 +51,7 @@ nonisolated final class GalleryClient: Sendable {
       query: [URLQueryItem(name: "size", value: size.rawValue)],
       accept: "image/jpeg"
     )
-    return try await data(for: request, isInfoRequest: false)
+    return try await data(for: request, notFoundMeansDisabled: false)
   }
 
   /// Downloads the full-resolution PNG into `directory`, named from the server's Content-Disposition,
@@ -84,7 +84,7 @@ nonisolated final class GalleryClient: Sendable {
         status: http.statusCode,
         body: body,
         retryAfter: http.value(forHTTPHeaderField: "Retry-After"),
-        isInfoRequest: false
+        notFoundMeansDisabled: false
       )
     }
     let filename =
@@ -125,7 +125,7 @@ nonisolated final class GalleryClient: Sendable {
     return request
   }
 
-  private func data(for request: URLRequest, isInfoRequest: Bool) async throws -> Data {
+  private func data(for request: URLRequest, notFoundMeansDisabled: Bool) async throws -> Data {
     let data: Data
     let response: URLResponse
     do {
@@ -139,7 +139,7 @@ nonisolated final class GalleryClient: Sendable {
         status: http.statusCode,
         body: data,
         retryAfter: http.value(forHTTPHeaderField: "Retry-After"),
-        isInfoRequest: isInfoRequest
+        notFoundMeansDisabled: notFoundMeansDisabled
       )
     }
     return data

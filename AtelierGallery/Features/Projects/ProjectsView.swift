@@ -69,7 +69,8 @@ struct ProjectsView: View {
     switch model.loadState {
     case .idle, .loading:
       ProgressView("Loading Projects…")
-    case .failed(let error):
+    case .failed(let listError):
+      let error = app.connectionError ?? listError
       ContentUnavailableView {
         Label(error.title, systemImage: error.symbolName)
       } description: {

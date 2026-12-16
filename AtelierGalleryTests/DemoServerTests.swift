@@ -66,6 +66,11 @@ struct DemoServerTests {
     await #expect(throws: expected) { _ = try await harness.client.info() }
   }
 
+  @Test func galleryOffScenarioDisablesTheProjectList() async {
+    let harness = harness(.galleryOff)
+    await #expect(throws: GalleryError.galleryDisabled) { _ = try await harness.client.projects() }
+  }
+
   @Test func busyScenarioAffectsOnlyOriginals() async throws {
     let harness = harness(.busy)
     let project = try #require(try await harness.client.projects().first)
