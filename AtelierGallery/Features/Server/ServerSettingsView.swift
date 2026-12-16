@@ -44,8 +44,9 @@ struct ServerSettingsView: View {
             Text("Sharing")
           } footer: {
             Text(
-              "Shared images leave out the prompt, model, seed and other settings Atelier saves in them. Color profiles "
-                + "are kept. Touch and hold Share to choose the other way for one image."
+              removesMetadata
+                ? "To keep metadata for one image, touch and hold Share and choose Share with Metadata."
+                : "To remove metadata for one image, touch and hold Share and choose Share without Metadata."
             )
           }
           Section {

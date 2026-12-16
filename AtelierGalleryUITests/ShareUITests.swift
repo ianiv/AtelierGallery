@@ -157,9 +157,22 @@ final class ShareUITests: XCTestCase {
     let toggle = app.switches["settings.removeMetadata"]
     XCTAssertTrue(toggle.waitForExistence(timeout: 5))
     XCTAssertEqual(toggle.value as? String, "1", "Removing metadata should be on by default")
+    let keep = app.staticTexts["To keep metadata for one image, touch and hold Share and choose Share with Metadata."]
+    let remove = app.staticTexts[
+      "To remove metadata for one image, touch and hold Share and choose Share without Metadata."
+    ]
+    XCTAssertTrue(keep.waitForExistence(timeout: 5))
     app.swipeUp()
     sleep(1)
     save("share-setting")
+
+    toggle.switches.firstMatch.tap()
+    XCTAssertTrue(remove.waitForExistence(timeout: 5))
+    XCTAssertFalse(keep.exists)
+    sleep(1)
+    save("share-setting-off")
+    toggle.switches.firstMatch.tap()
+    XCTAssertTrue(keep.waitForExistence(timeout: 5))
   }
 
   @MainActor func testBusyOriginalRetriesThenLoads() throws {
