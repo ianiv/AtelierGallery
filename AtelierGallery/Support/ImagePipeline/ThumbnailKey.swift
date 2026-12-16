@@ -23,6 +23,11 @@ nonisolated struct ThumbnailKey: Hashable, Sendable {
     self.init(serverID: serverID, project: project, image: image, size: Self.size(forPixels: maxPixel))
   }
 
+  /// True when both keys name the same image, whatever their sizes.
+  func isSameImage(as other: ThumbnailKey) -> Bool {
+    serverID == other.serverID && project == other.project && image == other.image
+  }
+
   var storageName: String { "\(project.rawValue)/\(image.rawValue)/\(size.rawValue)" }
 }
 
