@@ -72,6 +72,7 @@ struct ViewerView: View {
             image: image,
             project: model.grid.project,
             context: context,
+            isCurrent: image.id == model.currentID,
             gridSpec: model.grid.thumbnailSpec,
             onSingleTap: toggleChrome,
             onZoomChange: { isZoomed in

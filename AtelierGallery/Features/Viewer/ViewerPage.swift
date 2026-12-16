@@ -3,10 +3,13 @@ import UIKit
 
 /// One image in the viewer: the grid's thumbnail at once, then the large thumbnail, then the original when the
 /// zoom gate fires and an `OriginalUpgrader` supplies one.
+///
+/// The pager keeps neighbouring pages alive, so the upgrade runs only while the page is `isCurrent`.
 struct ViewerPage: View {
   let image: GalleryImage
   let project: ProjectID
   let context: GalleryContext
+  let isCurrent: Bool
   let onSingleTap: () -> Void
   let onZoomChange: (Bool) -> Void
 
@@ -17,11 +20,13 @@ struct ViewerPage: View {
   @State private var isShowingOriginal = false
   @State private var wantsOriginal = false
   @State private var maxPixel: Int?
+  @State private var upgradeProgress: Double?
 
   init(
     image: GalleryImage,
     project: ProjectID,
     context: GalleryContext,
+    isCurrent: Bool,
     gridSpec: GridThumbnailSpec?,
     onSingleTap: @escaping () -> Void,
     onZoomChange: @escaping (Bool) -> Void
@@ -29,6 +34,7 @@ struct ViewerPage: View {
     self.image = image
     self.project = project
     self.context = context
+    self.isCurrent = isCurrent
     self.onSingleTap = onSingleTap
     self.onZoomChange = onZoomChange
     let seed = gridSpec.flatMap { spec in
@@ -55,13 +61,21 @@ struct ViewerPage: View {
         }
       }
     }
+    .overlay(alignment: .topTrailing) {
+      if let upgradeProgress {
+        UpgradeProgressRing(progress: upgradeProgress)
+          .padding(16)
+          .transition(.opacity)
+      }
+    }
+    .animation(.easeInOut(duration: 0.2), value: upgradeProgress == nil)
     .onGeometryChange(for: Int.self, of: { ViewerSizing.maxPixel(for: $0.size) }) { maxPixel = $0 }
     .task(id: maxPixel) { await loadLarge() }
     .task(id: gate.isArmed) {
       if await gate.waitForHold() { wantsOriginal = true }
     }
-    .task(id: wantsOriginal) {
-      guard wantsOriginal else { return }
+    .task(id: wantsOriginal && isCurrent) {
+      guard wantsOriginal, isCurrent else { return }
       await upgrade()
       wantsOriginal = false
     }
@@ -89,8 +103,14 @@ struct ViewerPage: View {
 
   private func upgrade() async {
     guard let maxPixel else { return }
+    let progress = $upgradeProgress
+    progress.wrappedValue = 0
+    defer { progress.wrappedValue = nil }
     do {
-      if let original = try await upgrader.originalImage(for: image, in: project, maxPixel: maxPixel) {
+      let original = try await upgrader.originalImage(for: image, in: project, maxPixel: maxPixel) { fraction in
+        if progress.wrappedValue != nil { progress.wrappedValue = fraction }
+      }
+      if let original {
         displayed = original
         isShowingOriginal = true
       }
