@@ -156,7 +156,10 @@ nonisolated struct DemoServer: Sendable {
       response.headers["Retry-After"] = scenario == .busy ? "2" : "1"
       return response
     }
-    let data = Self.render(image, index: index, shortSide: 2048 / max(image.aspectRatio, 1 / image.aspectRatio)).pngData()
+    let rendered = Self.render(image, index: index, shortSide: 2048 / max(image.aspectRatio, 1 / image.aspectRatio))
+    let data = rendered.cgImage.flatMap {
+      DemoPNG.encode($0, prompt: image.prompt, model: image.model, seed: UInt32(truncatingIfNeeded: image.seed))
+    }
     let name = "\(project.name) \(index)-\(image.seed).png"
     let ascii = String(name.unicodeScalars.map { $0.isASCII ? Character($0) : "_" })
     let encoded = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ascii
