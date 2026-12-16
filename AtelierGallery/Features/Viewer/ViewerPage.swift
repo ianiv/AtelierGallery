@@ -16,7 +16,7 @@ struct ViewerPage: View {
   @Environment(\.originalUpgrader) private var upgrader
   @State private var displayed: UIImage?
   @State private var failure: GalleryError?
-  @State private var gate = ZoomUpgradeGate()
+  @State private var gateBox = LazyBox<ZoomUpgradeGate>()
   @State private var isShowingOriginal = false
   @State private var wantsOriginal = false
   @State private var maxPixel: Int?
@@ -41,6 +41,10 @@ struct ViewerPage: View {
       context.thumbnails.cached(context.thumbnailKey(image.id, in: project, size: spec.size), maxPixel: spec.maxPixel)
     }
     _displayed = State(initialValue: seed)
+  }
+
+  private var gate: ZoomUpgradeGate {
+    gateBox { ZoomUpgradeGate() }
   }
 
   var body: some View {

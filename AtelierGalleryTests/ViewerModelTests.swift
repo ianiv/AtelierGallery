@@ -50,3 +50,22 @@ struct ViewerModelTests {
     #expect(model.pageError == nil)
   }
 }
+
+@MainActor
+struct LazyBoxTests {
+  @Test func makesTheValueOnce() {
+    let box = LazyBox<Int>()
+    var made = 0
+    let first = box {
+      made += 1
+      return 1
+    }
+    let second = box {
+      made += 1
+      return 2
+    }
+    #expect(first == 1)
+    #expect(second == 1)
+    #expect(made == 1)
+  }
+}

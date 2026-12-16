@@ -53,7 +53,6 @@ final class ViewerModel {
     if await grid.ensureLoaded(start) {
       currentID = start
       startState = .ready
-      grid.noteViewing(start)
     } else if !Task.isCancelled {
       startState = .missing(grid.error)
     }
@@ -78,8 +77,11 @@ final class ViewerModel {
 }
 
 nonisolated enum ViewerSizing {
-  /// About three times the screen's points on its longer side: sharp when zoomed, but bounded in memory.
+  /// A 3072 px square decodes to 36 MB; the next bucket up would be 64 MB for every live page.
+  static let maxPixelCap = 3072
+
+  /// About three times the screen's points on its longer side, so it stays sharp when zoomed, up to `maxPixelCap`.
   static func maxPixel(for size: CGSize) -> Int {
-    PixelBucket.bucket(for: Int((max(size.width, size.height) * 3).rounded(.up)))
+    min(PixelBucket.bucket(for: Int((max(size.width, size.height) * 3).rounded(.up))), maxPixelCap)
   }
 }

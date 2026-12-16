@@ -1,16 +1,16 @@
 import SwiftUI
 
 struct ViewerView: View {
+  let grid: GridModel
+  let start: ImageID
   let context: GalleryContext
   let zoomNamespace: Namespace.ID
 
   @Environment(AppModel.self) private var app
-  @State private var model: ViewerModel
+  @State private var modelBox = LazyBox<ViewerModel>()
 
-  init(grid: GridModel, start: ImageID, context: GalleryContext, zoomNamespace: Namespace.ID) {
-    self.context = context
-    self.zoomNamespace = zoomNamespace
-    _model = State(initialValue: ViewerModel(grid: grid, start: start))
+  private var model: ViewerModel {
+    modelBox { ViewerModel(grid: grid, start: start) }
   }
 
   var body: some View {
@@ -48,7 +48,7 @@ struct ViewerView: View {
       }
       .navigationTransition(.zoom(sourceID: model.currentID ?? model.start, in: zoomNamespace))
       .task(id: model.startAttempt) { await model.resolveStart() }
-      .onChange(of: model.currentID) { model.currentChanged() }
+      .onChange(of: model.currentID, initial: true) { model.currentChanged() }
       .onChange(of: model.isChromeHidden) { _, hidden in app.hidesStatusBar = hidden }
       .onDisappear { app.hidesStatusBar = false }
   }

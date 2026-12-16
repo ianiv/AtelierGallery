@@ -71,6 +71,8 @@ struct ViewerSizingTests {
   @Test func downsamplesToAboutThreeTimesTheScreen() {
     #expect(ViewerSizing.maxPixel(for: CGSize(width: 402, height: 874)) == 3072)
     #expect(ViewerSizing.maxPixel(for: CGSize(width: 874, height: 402)) == 3072)
+    #expect(ViewerSizing.maxPixel(for: CGSize(width: 1032, height: 1376)) == 3072)
+    #expect(ViewerSizing.maxPixel(for: CGSize(width: 300, height: 200)) == 1024)
   }
 }
 
