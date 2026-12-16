@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb86b"/>
+      <stop offset="1" stop-color="#ff7a59"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(554 446) rotate(18) scale(0.93)">
+    <rect x="-282" y="-228" width="564" height="456" rx="30" fill="#fbf7f0"/>
+    <rect x="-256" y="-202" width="512" height="404" rx="14" fill="url(#glow)"/>
+  </g>
+</svg>
