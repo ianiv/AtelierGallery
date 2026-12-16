@@ -77,20 +77,29 @@ struct ServerSettingsView: View {
     }
   }
 
+  /// Not a `Label`: as the value of a `LabeledContent` in a list row, a `Label` makes the row about 200 pt taller.
   @ViewBuilder
   private var statusLabel: some View {
     switch app.phase {
     case .connected:
-      Label("Connected", systemImage: "checkmark.circle.fill")
-        .foregroundStyle(.green)
+      HStack(spacing: 6) {
+        Image(systemName: "checkmark.circle.fill")
+          .accessibilityHidden(true)
+        Text("Connected")
+      }
+      .foregroundStyle(.green)
     case .verifying:
       HStack(spacing: 6) {
         ProgressView()
         Text("Checking…")
       }
     case .failed(let error):
-      Label(error.title, systemImage: error.symbolName)
-        .foregroundStyle(.orange)
+      HStack(spacing: 6) {
+        Image(systemName: error.symbolName)
+          .accessibilityHidden(true)
+        Text(error.title)
+      }
+      .foregroundStyle(.orange)
     case .unpaired:
       Text("Not paired")
     }
