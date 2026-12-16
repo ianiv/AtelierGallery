@@ -42,6 +42,7 @@ struct RootView: View {
         .task { await model.connection.purgeStaleCaches() }
       }
     }
+    .statusBarHidden(model.hidesStatusBar)
     .environment(\.galleryContext, model.context)
     .sheet(item: $bindable.pendingPairing) { link in
       PairingConfirmationView(link: link)
@@ -67,8 +68,13 @@ struct RootView: View {
         model: grids.model(for: project.id, context: context),
         zoomNamespace: zoomNamespace
       )
-    case .viewer(_, let image):
-      ContentUnavailableView("Image \(image.rawValue)", systemImage: "photo")
+    case .viewer(let project, let image):
+      ViewerView(
+        grid: grids.model(for: project, context: context),
+        start: image,
+        context: context,
+        zoomNamespace: zoomNamespace
+      )
     }
   }
 }

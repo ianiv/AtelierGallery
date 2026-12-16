@@ -1,0 +1,101 @@
+import SwiftUI
+import UIKit
+
+/// One image in the viewer: the grid's thumbnail at once, then the large thumbnail, then the original when the
+/// zoom gate fires and an `OriginalUpgrader` supplies one.
+struct ViewerPage: View {
+  let image: GalleryImage
+  let project: ProjectID
+  let context: GalleryContext
+  let onSingleTap: () -> Void
+  let onZoomChange: (Bool) -> Void
+
+  @Environment(\.originalUpgrader) private var upgrader
+  @State private var displayed: UIImage?
+  @State private var failure: GalleryError?
+  @State private var gate = ZoomUpgradeGate()
+  @State private var isShowingOriginal = false
+  @State private var wantsOriginal = false
+  @State private var maxPixel: Int?
+
+  init(
+    image: GalleryImage,
+    project: ProjectID,
+    context: GalleryContext,
+    gridSpec: GridThumbnailSpec?,
+    onSingleTap: @escaping () -> Void,
+    onZoomChange: @escaping (Bool) -> Void
+  ) {
+    self.image = image
+    self.project = project
+    self.context = context
+    self.onSingleTap = onSingleTap
+    self.onZoomChange = onZoomChange
+    let seed = gridSpec.flatMap { spec in
+      context.thumbnails.cached(context.thumbnailKey(image.id, in: project, size: spec.size), maxPixel: spec.maxPixel)
+    }
+    _displayed = State(initialValue: seed)
+  }
+
+  var body: some View {
+    ZoomableImageView(
+      image: displayed,
+      onZoomScaleChange: { scale in
+        gate.update(scale: scale)
+        onZoomChange(scale > 1.01)
+      },
+      onSingleTap: onSingleTap
+    )
+    .overlay {
+      if displayed == nil {
+        if let failure {
+          ContentUnavailableView(failure.title, systemImage: failure.symbolName, description: Text(failure.recovery))
+        } else {
+          ProgressView()
+        }
+      }
+    }
+    .onGeometryChange(for: Int.self, of: { ViewerSizing.maxPixel(for: $0.size) }) { maxPixel = $0 }
+    .task(id: maxPixel) { await loadLarge() }
+    .task(id: gate.isArmed) {
+      if await gate.waitForHold() { wantsOriginal = true }
+    }
+    .task(id: wantsOriginal) {
+      guard wantsOriginal else { return }
+      await upgrade()
+      wantsOriginal = false
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("viewer.page.\(image.id.rawValue)")
+  }
+
+  private func loadLarge() async {
+    guard let maxPixel, !isShowingOriginal else { return }
+    let key = context.thumbnailKey(image.id, in: project, size: .large)
+    if let cached = context.thumbnails.cached(key, maxPixel: maxPixel) {
+      displayed = cached
+      return
+    }
+    do {
+      let large = try await context.thumbnails.image(for: key, maxPixel: maxPixel)
+      if !isShowingOriginal { displayed = large }
+      failure = nil
+    } catch let error as GalleryError {
+      failure = error
+    } catch {
+      return
+    }
+  }
+
+  private func upgrade() async {
+    guard let maxPixel else { return }
+    do {
+      if let original = try await upgrader.originalImage(for: image, in: project, maxPixel: maxPixel) {
+        displayed = original
+        isShowingOriginal = true
+      }
+    } catch {
+      gate.reset()
+    }
+  }
+}

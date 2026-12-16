@@ -28,6 +28,8 @@ final class AppModel {
   var pendingRoute: PendingRoute?
   /// A short message for the projects screen, such as why the app just returned there.
   var notice: String?
+  /// Set by the viewer while its chrome is hidden. The status bar only follows the root view's preference.
+  var hidesStatusBar = false
   /// Bumped when something on a pushed screen means the project list is out of date.
   private(set) var projectsReloadRequest = 0
 

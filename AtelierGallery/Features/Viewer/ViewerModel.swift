@@ -1,0 +1,69 @@
+import CoreGraphics
+import Foundation
+import Observation
+
+@Observable
+final class ViewerModel {
+  enum StartState: Equatable {
+    case resolving
+    case ready
+    case missing(GalleryError?)
+  }
+
+  let grid: GridModel
+  let start: ImageID
+  var currentID: ImageID?
+  var isChromeHidden = false
+  var isShowingInfo = false
+  private(set) var isZoomed = false
+  private(set) var startState: StartState
+
+  init(grid: GridModel, start: ImageID) {
+    self.grid = grid
+    self.start = start
+    let loaded = grid.index(of: start) != nil
+    startState = loaded ? .ready : .resolving
+    currentID = loaded ? start : nil
+  }
+
+  var current: GalleryImage? {
+    currentID.flatMap(grid.image(withID:))
+  }
+
+  /// "12 of 3,000", using the Mac's total rather than how many images have loaded so far.
+  var positionText: String {
+    guard let currentID, let index = grid.index(of: currentID) else { return "" }
+    let total = max(grid.total ?? grid.images.count, grid.images.count)
+    return "\((index + 1).formatted()) of \(total.formatted())"
+  }
+
+  /// Pages the grid in until the start image is loaded, for a viewer opened on an image the grid hasn't reached.
+  func resolveStart() async {
+    guard startState == .resolving else { return }
+    await grid.loadFirstPage()
+    if await grid.ensureLoaded(start) {
+      currentID = start
+      startState = .ready
+      grid.noteViewing(start)
+    } else if !Task.isCancelled {
+      startState = .missing(grid.error)
+    }
+  }
+
+  func currentChanged() {
+    isZoomed = false
+    guard let currentID else { return }
+    grid.noteViewing(currentID)
+  }
+
+  func zoomChanged(isZoomed: Bool) {
+    if self.isZoomed != isZoomed { self.isZoomed = isZoomed }
+  }
+}
+
+nonisolated enum ViewerSizing {
+  /// About three times the screen's points on its longer side: sharp when zoomed, but bounded in memory.
+  static func maxPixel(for size: CGSize) -> Int {
+    PixelBucket.bucket(for: Int((max(size.width, size.height) * 3).rounded(.up)))
+  }
+}
