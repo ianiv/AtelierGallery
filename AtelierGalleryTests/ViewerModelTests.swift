@@ -63,6 +63,31 @@ struct ViewerModelTests {
     #expect(grid.error == .unreachable(.timedOut))
     #expect(model.pageError == nil)
   }
+
+  @Test func positionCountsOnlyFilteredImages() async {
+    let project = FakeProject(count: 1200, image: { FakeProject.mixed($0) })
+    let grid = GridModel(
+      project: ProjectID("TGlyYQ"),
+      loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
+      filter: GalleryFilter(ratings: [5])
+    )
+    await grid.loadFirstPage()
+    let model = ViewerModel(grid: grid, start: FakeProject.image(11).id)
+    #expect(model.positionText == "2 of 200")
+  }
+
+  @Test func anImageOutsideTheFilterIsMissing() async {
+    let project = FakeProject(count: 60, image: { FakeProject.mixed($0) })
+    let grid = GridModel(
+      project: ProjectID("TGlyYQ"),
+      loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
+      filter: GalleryFilter(ratings: [5])
+    )
+    let model = ViewerModel(grid: grid, start: FakeProject.image(4).id)
+    await model.resolveStart()
+    #expect(model.startState == .missing(nil))
+    #expect(!model.canRetryStart)
+  }
 }
 
 @MainActor
@@ -100,30 +125,5 @@ struct GalleryImageAccessibilityTests {
       video: VideoInfo(durationSeconds: 11.6, frameCount: 290, fps: 25, imported: false), isDepthMap: false
     )
     #expect(video.accessibilitySummary.hasPrefix("Video, 12 seconds, "))
-  }
-
-  @Test func positionCountsOnlyFilteredImages() async {
-    let project = FakeProject(count: 1200, image: { FakeProject.mixed($0) })
-    let grid = GridModel(
-      project: ProjectID("TGlyYQ"),
-      loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
-      filter: GalleryFilter(ratings: [5])
-    )
-    await grid.loadFirstPage()
-    let model = ViewerModel(grid: grid, start: FakeProject.image(11).id)
-    #expect(model.positionText == "2 of 200")
-  }
-
-  @Test func anImageOutsideTheFilterIsMissing() async {
-    let project = FakeProject(count: 60, image: { FakeProject.mixed($0) })
-    let grid = GridModel(
-      project: ProjectID("TGlyYQ"),
-      loadPage: { cursor, limit in try await project.page(cursor: cursor, limit: limit) },
-      filter: GalleryFilter(ratings: [5])
-    )
-    let model = ViewerModel(grid: grid, start: FakeProject.image(4).id)
-    await model.resolveStart()
-    #expect(model.startState == .missing(nil))
-    #expect(!model.canRetryStart)
   }
 }
