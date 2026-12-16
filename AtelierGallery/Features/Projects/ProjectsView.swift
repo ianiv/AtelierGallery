@@ -39,10 +39,6 @@ struct ProjectsView: View {
         }
         app.openPendingRoute(in: model.projects)
       }
-      .task(id: app.projectsReloadRequest) {
-        guard app.projectsReloadRequest > 0 else { return }
-        await model.refresh()
-      }
       .overlay(alignment: .top) {
         if let notice = app.notice {
           NoticeBanner(message: notice) { app.notice = nil }

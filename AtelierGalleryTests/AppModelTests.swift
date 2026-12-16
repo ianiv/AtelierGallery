@@ -37,7 +37,6 @@ struct AppModelTests {
     model.projectWentAway(named: project.name)
     #expect(model.path.isEmpty)
     #expect(model.notice?.contains("Lira") == true)
-    #expect(model.projectsReloadRequest == 1)
   }
 
   @Test func badLinksRaiseAnAlert() {

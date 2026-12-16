@@ -30,8 +30,6 @@ final class AppModel {
   var notice: String?
   /// Set by the viewer while its chrome is hidden. The status bar only follows the root view's preference.
   var hidesStatusBar = false
-  /// Bumped when something on a pushed screen means the project list is out of date.
-  private(set) var projectsReloadRequest = 0
 
   @ObservationIgnored private let cacheRoot: URL
 
@@ -115,7 +113,6 @@ final class AppModel {
   func projectWentAway(named name: String) {
     path = []
     notice = "“\(name)” is no longer in Atelier. It may have been renamed or deleted."
-    projectsReloadRequest += 1
   }
 
   func openPendingRoute(in projects: [ProjectSummary]) {
