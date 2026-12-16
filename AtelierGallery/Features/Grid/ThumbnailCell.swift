@@ -6,6 +6,11 @@ struct ThumbnailCell: View {
   let pipeline: ThumbnailPipeline
   let key: ThumbnailKey
   let maxPixel: Int
+  /// Leaves out the video's duration, so the rating and video badges fit side by side.
+  var isCompact = false
+
+  /// Cells narrower than this are compact.
+  static let compactSide: CGFloat = 70
 
   var body: some View {
     Color.clear
@@ -21,7 +26,7 @@ struct ThumbnailCell: View {
       }
       .overlay(alignment: .bottomTrailing) {
         if image.isVideo {
-          VideoBadge(duration: image.video?.durationSeconds)
+          VideoBadge(duration: isCompact ? nil : image.video?.durationSeconds)
             .padding(4)
         }
       }

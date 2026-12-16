@@ -72,7 +72,9 @@ struct ViewerView: View {
           if let current = model.currentID { model.grid.ratings.set(rating, for: current) }
         }
       }
-      .sensoryFeedback(.error, trigger: model.grid.ratings.failureCount)
+      .sensoryFeedback(.error, trigger: model.grid.ratings.failureCount) { _, _ in
+        app.path.last == .viewer(grid.project, start: start)
+      }
       .sheet(
         isPresented: Binding(get: { share.isShowingModal }, set: { _ in }),
         onDismiss: { share.modalDidDismiss() },
@@ -167,6 +169,8 @@ struct ViewerView: View {
     .accessibilityIdentifier("viewer.pager")
   }
 
+  static let controlGap: CGFloat = 12
+
   /// Share, the stars and Info in one row. With the stars there, a video's label sits in a smaller capsule above.
   private var controls: some View {
     GlassEffectContainer(spacing: 16) {
@@ -174,12 +178,12 @@ struct ViewerView: View {
         if canRate, let current = model.current, current.isVideo {
           videoInfo(current, compact: true)
         }
-        HStack(spacing: 16) {
+        HStack(spacing: 0) {
           if let current = model.current {
             ShareControl(image: current, project: model.grid.project, share: share)
               .id(current.id)
           }
-          Spacer(minLength: 0)
+          Spacer(minLength: Self.controlGap)
           if let current = model.current {
             if canRate {
               StarRatingControl(rating: current.rating) { model.grid.ratings.set($0, for: current.id) }
@@ -188,7 +192,7 @@ struct ViewerView: View {
               videoInfo(current, compact: false)
             }
           }
-          Spacer(minLength: 0)
+          Spacer(minLength: Self.controlGap)
           Button("Info", systemImage: model.isShowingInfo ? "info.circle.fill" : "info.circle") {
             model.isShowingInfo.toggle()
           }

@@ -31,7 +31,7 @@ struct GridView: View {
       }
       .animation(.smooth, value: bannerError)
       .animation(.smooth, value: model.ratings.failure)
-      .sensoryFeedback(.error, trigger: model.ratings.failureCount)
+      .sensoryFeedback(.error, trigger: model.ratings.failureCount) { _, _ in isOnTop }
       .task { await model.loadFirstPage() }
       .onDisappear { model.stopPrefetching() }
       .onChange(of: layout.thumbnailSpec(scale: displayScale), initial: true) { _, spec in
@@ -75,7 +75,8 @@ struct GridView: View {
                 image: image,
                 pipeline: context.thumbnails,
                 key: context.thumbnailKey(image.id, in: model.project, size: spec.size),
-                maxPixel: spec.maxPixel
+                maxPixel: spec.maxPixel,
+                isCompact: layout.cellSide < ThumbnailCell.compactSide
               )
             }
             .buttonStyle(.plain)
@@ -110,6 +111,12 @@ struct GridView: View {
   }
 
   private var canRate: Bool { app.serverInfo?.supportsRating == true }
+
+  /// Whether nothing is pushed over this grid. A viewer pushed over it plays the rating haptics instead.
+  private var isOnTop: Bool {
+    guard case .project(let top) = app.path.last else { return false }
+    return top.id == model.project
+  }
 
   private func ratingPicker(for image: GalleryImage) -> some View {
     Picker(

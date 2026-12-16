@@ -5,7 +5,8 @@ struct StarRatingControl: View {
   let rating: Int
   let onSet: (Int) -> Void
 
-  /// Wide enough for a finger, narrow enough that five fit between two buttons on a 375 pt screen.
+  /// Wide enough for a finger, narrow enough that the control (192 pt), the Share and Info buttons and a 12 pt gap
+  /// on each side fit within a 375 pt screen's 20 pt margins.
   static let starWidth: CGFloat = 36
   static let height: CGFloat = 48
 
@@ -35,14 +36,15 @@ struct StarRatingControl: View {
     .accessibilityValue(RatingText.spoken(rating))
     .accessibilityAdjustableAction { direction in
       switch direction {
-      case .increment where rating < 5: set(rating + 1)
-      case .decrement where rating > 0: set(rating - 1)
+      case .increment where rating < 5: onSet(rating + 1)
+      case .decrement where rating > 0: onSet(rating - 1)
       default: break
       }
     }
     .accessibilityIdentifier("viewer.rating")
   }
 
+  /// VoiceOver's adjustable action calls `onSet` directly: VoiceOver speaks the new value, so no haptic.
   private func set(_ value: Int) {
     taps += 1
     onSet(value)

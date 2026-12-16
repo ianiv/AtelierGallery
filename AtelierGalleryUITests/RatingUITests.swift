@@ -50,10 +50,18 @@ final class RatingUITests: XCTestCase {
     return rating
   }
 
+  /// Share and Info keep the viewer's 20 pt side margins, even on a 375 pt screen.
+  @MainActor private func assertControlsKeepTheirMargins(_ app: XCUIApplication) {
+    let width = app.frame.width
+    XCTAssertGreaterThanOrEqual(app.buttons["viewer.share"].frame.minX, 20)
+    XCTAssertLessThanOrEqual(app.buttons["viewer.info"].frame.maxX, width - 20)
+  }
+
   @MainActor func testViewerStarsSetTheRatingShownInTheGrid() throws {
     let app = launch(["-AGRoute", "project:\(Self.project)", "-AGColumns", "3"])
     let rating = openViewer(app, image: Self.unrated)
     XCTAssertEqual(rating.value as? String, "Not rated")
+    assertControlsKeepTheirMargins(app)
 
     tapStar(4, in: rating)
     waitForValue(rating, "4 stars")
@@ -85,7 +93,17 @@ final class RatingUITests: XCTestCase {
     XCTAssertLessThanOrEqual(video.frame.maxY, rating.frame.minY)
     XCTAssertGreaterThanOrEqual(rating.frame.minX, app.buttons["viewer.share"].frame.maxX)
     XCTAssertLessThanOrEqual(rating.frame.maxX, app.buttons["viewer.info"].frame.minX)
+    assertControlsKeepTheirMargins(app)
     save("viewer-video-stars-\(Int(app.frame.width))pt")
+  }
+
+  @MainActor func testSixColumnsKeepTheBadgesApart() throws {
+    let app = launch(["-AGRoute", "project:\(Self.project)", "-AGColumns", "6"])
+    let video = app.buttons["grid.cell.12984"]
+    XCTAssertTrue(video.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["grid.cell.12996"].exists)
+    sleep(2)
+    save("grid-badges-6-columns-\(Int(app.frame.width))pt")
   }
 
   @MainActor func testGridContextMenuSetsTheRating() throws {
