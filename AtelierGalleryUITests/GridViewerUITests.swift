@@ -76,7 +76,9 @@ final class GridViewerUITests: XCTestCase {
     XCTAssertLessThan(fiveColumnWidth, twoColumnWidth / 2)
 
     app.descendants(matching: .any)["grid.scroll"].pinch(withScale: 2.2, velocity: 1)
+    save("grid-during-pinch-reload")
     sleep(1)
+    save("grid-after-pinch")
     let pinchedWidth = cells(app).firstMatch.frame.width
     print("PERF pinch out: cell width \(fiveColumnWidth) -> \(pinchedWidth)")
     XCTAssertGreaterThan(pinchedWidth, fiveColumnWidth)
@@ -129,6 +131,35 @@ final class GridViewerUITests: XCTestCase {
     sleep(2)
     save("grid-after-viewer")
     XCTAssertTrue(app.buttons["grid.cell.12966"].isHittable)
+  }
+
+  @MainActor func testOriginalUpgradeShowsProgress() throws {
+    let app = launch(["-AGRoute", "viewer:\(Self.project)/12996", "-AGDemoOriginalSeconds", "8"])
+    let page = app.descendants(matching: .any)["viewer.page.12996"]
+    XCTAssertTrue(page.waitForExistence(timeout: 10))
+    sleep(1)
+    page.doubleTap()
+    let ring = app.descendants(matching: .any)["viewer.upgradeProgress"]
+    XCTAssertTrue(ring.waitForExistence(timeout: 3))
+    save("viewer-upgrade-progress-start")
+    sleep(2)
+    save("viewer-upgrade-progress")
+
+    page.doubleTap()
+    sleep(1)
+    app.swipeLeft()
+    XCTAssertTrue(app.descendants(matching: .any)["viewer.page.12995"].waitForExistence(timeout: 3))
+    XCTAssertTrue(ring.waitForNonExistence(timeout: 3), "Paging away should cancel the upgrade")
+  }
+
+  @MainActor func testViewerOfflineOffersRetry() throws {
+    let app = launch(["-AGRoute", "viewer:\(Self.project)/12996", "-AGDemoScenario", "pages-offline"])
+    let retry = app.buttons["viewer.retry"]
+    XCTAssertTrue(retry.waitForExistence(timeout: 10))
+    sleep(1)
+    save("viewer-missing-retry")
+    retry.tap()
+    XCTAssertTrue(retry.waitForExistence(timeout: 10))
   }
 
   @MainActor func testVideoItem() throws {

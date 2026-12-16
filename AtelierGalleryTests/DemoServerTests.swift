@@ -82,6 +82,12 @@ struct DemoServerTests {
     }
   }
 
+  @Test func pagesOfflineScenarioFailsOnlyImagePages() async throws {
+    let harness = harness(.pagesOffline)
+    let project = try #require(try await harness.client.projects().first)
+    await #expect(throws: GalleryError.unreachable(.timedOut)) { _ = try await harness.client.images(in: project.id) }
+  }
+
   @Test func rejectsTheWrongToken() async {
     let server = DemoServer(scenario: .normal, latency: .zero)
     var request = URLRequest(url: DemoFixtures.baseURL.appending(component: "info"))

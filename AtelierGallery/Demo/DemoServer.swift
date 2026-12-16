@@ -31,6 +31,7 @@ nonisolated struct DemoServer: Sendable {
     guard path.hasPrefix(basePath) else { return error(404, "not_found", "Not found.") }
     let parts = path.dropFirst(basePath.count).split(separator: "/").map(String.init)
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    if scenario == .pagesOffline, parts.count == 3, parts[2] == "images" { throw URLError(.timedOut) }
     return route(parts, query: query)
   }
 

@@ -10,6 +10,8 @@ nonisolated enum DemoScenario: String, Sendable, CaseIterable {
   case oldAPI = "old-api"
   case busy
   case slow
+  /// Projects load, but every page of images times out.
+  case pagesOffline = "pages-offline"
 }
 
 /// A made-up Atelier library, served by `DemoServer` at `https://demo.atelier.invalid/gallery/v1`.
