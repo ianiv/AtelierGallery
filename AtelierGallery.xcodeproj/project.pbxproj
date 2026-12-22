@@ -130,6 +130,7 @@
 		F3F60BE6EBB7B4CA82CC92BB /* DemoOriginalUpgrader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 807727ED620927DE2E37F981 /* DemoOriginalUpgrader.swift */; };
 		F5BA38EF302AB1FDF50B28B5 /* DiskCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F24A665892DAE2141D723F5 /* DiskCache.swift */; };
 		FB90E297B21267631FCA6AA7 /* GridModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 740A4BC7DC087167ABEEC4DB /* GridModelsTests.swift */; };
+		FD79C45E9BE7C1C5D87BA7DF /* VideoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0923ACBC7DE41BA6A82BC3 /* VideoUITests.swift */; };
 		FEE8C93032B3B6497A832863 /* DTODecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75609450C74461B4E0EBAE68 /* DTODecodingTests.swift */; };
 		FF83A32992FE974B5A46C720 /* BackgroundExecution.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB94F9F42C5F6DD9EA43E546 /* BackgroundExecution.swift */; };
 /* End PBXBuildFile section */
@@ -251,6 +252,7 @@
 		BB11783AA71D92B50C6FD47D /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		BD88BFC19EB3D3B4B918E589 /* GridLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridLayout.swift; sourceTree = "<group>"; };
 		BE880B641A1210379EC4E556 /* Fixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fixtures.swift; sourceTree = "<group>"; };
+		BF0923ACBC7DE41BA6A82BC3 /* VideoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoUITests.swift; sourceTree = "<group>"; };
 		C15A3EE6523E34D3704B9FF3 /* OriginalCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalCache.swift; sourceTree = "<group>"; };
 		C1DD74A536B96ED380BF413C /* GridModelFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridModelFilterTests.swift; sourceTree = "<group>"; };
 		C42CE42B32BCB618FAECC6AC /* ServerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSettingsView.swift; sourceTree = "<group>"; };
@@ -566,6 +568,7 @@
 				1EBCE32C4D03CEFF67A04717 /* GridViewerUITests.swift */,
 				7AE14F7E262A27C90871E924 /* RatingUITests.swift */,
 				E406AF3CF52BF8C6AF1F8FD1 /* ShareUITests.swift */,
+				BF0923ACBC7DE41BA6A82BC3 /* VideoUITests.swift */,
 			);
 			path = AtelierGalleryUITests;
 			sourceTree = "<group>";
@@ -893,6 +896,7 @@
 				E200559EFB5015DFC7A4E40B /* GridViewerUITests.swift in Sources */,
 				217BDC41089D1667B71D6337 /* RatingUITests.swift in Sources */,
 				9740DBE2FCC660239245738C /* ShareUITests.swift in Sources */,
+				FD79C45E9BE7C1C5D87BA7DF /* VideoUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
