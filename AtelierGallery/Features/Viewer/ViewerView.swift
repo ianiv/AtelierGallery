@@ -11,6 +11,7 @@ struct ViewerView: View {
   @State private var modelBox = LazyBox<ViewerModel>()
   @State private var shareBox = LazyBox<ShareModel>()
   @State private var safeArea = EdgeInsets()
+  @State private var controlsHeight: CGFloat = 0
   /// Set by Try Again after an original failed; the view fetches it for as long as the viewer is open.
   @State private var originalRequest: OriginalKey?
 
@@ -145,19 +146,8 @@ struct ViewerView: View {
     return ScrollView(.horizontal) {
       LazyHStack(spacing: 0) {
         ForEach(model.grid.images) { image in
-          ViewerPage(
-            image: image,
-            project: model.grid.project,
-            context: context,
-            isCurrent: image.id == model.currentID,
-            safeArea: safeArea,
-            gridSpec: model.grid.thumbnailSpec,
-            onSingleTap: toggleChrome,
-            onZoomChange: { isZoomed in
-              if image.id == model.currentID { model.zoomChanged(isZoomed: isZoomed) }
-            }
-          )
-          .containerRelativeFrame([.horizontal, .vertical])
+          page(for: image)
+            .containerRelativeFrame([.horizontal, .vertical])
         }
       }
       .scrollTargetLayout()
@@ -172,6 +162,43 @@ struct ViewerView: View {
     .accessibilityIdentifier("viewer.pager")
   }
 
+  @ViewBuilder
+  private func page(for image: GalleryImage) -> some View {
+    if playsVideo(image) {
+      VideoPage(
+        image: image,
+        project: model.grid.project,
+        context: context,
+        isCurrent: image.id == model.currentID,
+        safeArea: safeArea,
+        bottomInset: model.isChromeHidden ? 0 : controlsHeight,
+        gridSpec: model.grid.thumbnailSpec,
+        onSingleTap: toggleChrome
+      )
+    } else {
+      ViewerPage(
+        image: image,
+        project: model.grid.project,
+        context: context,
+        isCurrent: image.id == model.currentID,
+        safeArea: safeArea,
+        gridSpec: model.grid.thumbnailSpec,
+        onSingleTap: toggleChrome,
+        onZoomChange: { isZoomed in
+          if image.id == model.currentID { model.zoomChanged(isZoomed: isZoomed) }
+        }
+      )
+    }
+  }
+
+  /// A video plays when the Mac serves video files. Before the Mac has answered, or when it can't be reached, a video
+  /// already on this device still plays.
+  private func playsVideo(_ image: GalleryImage) -> Bool {
+    guard image.isVideo else { return false }
+    if let info = app.serverInfo { return info.supportsVideo }
+    return context.videos.cache.hasFile(for: OriginalKey(project: model.grid.project, image: image.id))
+  }
+
   static let controlGap: CGFloat = 12
 
   /// Share, the stars and Info in one row. With the stars there, a video's label sits in a smaller capsule above.
@@ -183,7 +210,7 @@ struct ViewerView: View {
         }
         HStack(spacing: 0) {
           if let current = model.current {
-            ShareControl(image: current, project: model.grid.project, share: share)
+            ShareControl(image: current, project: model.grid.project, share: share, sharesVideo: playsVideo(current))
               .id(current.id)
           }
           Spacer(minLength: Self.controlGap)
@@ -209,6 +236,7 @@ struct ViewerView: View {
     }
     .padding(.horizontal, 20)
     .padding(.bottom, 8)
+    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { controlsHeight = $0 }
   }
 
   private func videoInfo(_ image: GalleryImage, compact: Bool) -> some View {
@@ -243,14 +271,16 @@ struct ViewerView: View {
   }
 
   private func videoLabel(_ image: GalleryImage) -> String {
-    guard let video = image.video else { return "Video · first frame" }
-    return "Video \(VideoBadge.format(video.durationSeconds)) · first frame"
+    let suffix = playsVideo(image) ? "" : " · first frame"
+    guard let video = image.video else { return "Video\(suffix)" }
+    return "Video \(VideoBadge.format(video.durationSeconds))\(suffix)"
   }
 
   private func videoAccessibilityLabel(_ image: GalleryImage) -> String {
-    guard let video = image.video else { return "Video, first frame" }
+    let suffix = playsVideo(image) ? "" : ", first frame"
+    guard let video = image.video else { return "Video\(suffix)" }
     let duration = Duration.seconds(max(video.durationSeconds, 0).rounded(.up)).formatted(.units(width: .wide))
-    return "Video, \(duration), first frame"
+    return "Video, \(duration)\(suffix)"
   }
 
   private func toggleChrome() {

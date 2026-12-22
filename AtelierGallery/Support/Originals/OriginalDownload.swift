@@ -27,6 +27,10 @@ final class OriginalDownload {
     }
   }
 
+  var isWaitingToRetry: Bool {
+    if case .waitingToRetry = state { true } else { false }
+  }
+
   var file: OriginalFile? {
     if case .ready(let file) = state { file } else { nil }
   }

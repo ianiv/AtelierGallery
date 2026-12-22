@@ -40,6 +40,8 @@ nonisolated struct LaunchOptions: Sendable {
   let originalTime: Duration
   /// Makes the grid's rating and video badges accessibility elements, so UI tests can measure them.
   let exposesGridBadges: Bool
+  /// Flips the player's mute as soon as a video plays, as its own mute button would; the simulator's button is inert.
+  let togglesVideoMute: Bool
 
   init(defaults: UserDefaults) {
     isDemo = defaults.bool(forKey: "AGDemo")
@@ -54,6 +56,7 @@ nonisolated struct LaunchOptions: Sendable {
       defaults.object(forKey: "AGDemoOriginalTime") == nil ? 2 : defaults.double(forKey: "AGDemoOriginalTime")
     originalTime = .milliseconds(Int(max(originalTimeSeconds, 0) * 1000))
     exposesGridBadges = defaults.bool(forKey: "AGGridBadgeElements")
+    togglesVideoMute = defaults.bool(forKey: "AGDemoToggleMute")
     originalSeconds = defaults.object(forKey: "AGDemoOriginalSeconds") == nil ? nil : defaults.double(forKey: "AGDemoOriginalSeconds")
   }
 

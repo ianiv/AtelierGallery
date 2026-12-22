@@ -25,6 +25,7 @@
 		21A2ECB2249A86622AC4F5E5 /* PairingLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBFF68BE7E806E79AA568A9 /* PairingLink.swift */; };
 		2387E53F8E52803C1985B3B7 /* ZoomUpgradeGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C72FD57D0B4A671CF0E9F12 /* ZoomUpgradeGate.swift */; };
 		23E51F591BC6028230BFA55C /* LazyBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171978B8EBFA87F10D94ECC1 /* LazyBox.swift */; };
+		23F6FE59091C47719B71DAFC /* VideoPlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 184DC68E2B118A3E430E3F44 /* VideoPlaybackTests.swift */; };
 		26DED03F3B345F625023E070 /* GridLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2CB3D6AF0F310DF07010572 /* GridLayoutTests.swift */; };
 		29A5C158A35B4A1444B549F6 /* Fixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE880B641A1210379EC4E556 /* Fixtures.swift */; };
 		2DDC73C3ABD71407BB74B18D /* GalleryImage+Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3633EB22221FD12F0688FD1 /* GalleryImage+Accessibility.swift */; };
@@ -39,6 +40,7 @@
 		401AC6F087ED58B3044F5A79 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A563134776ECD8DD8B78BB9 /* RootView.swift */; };
 		41A20DFE1CE64E4C722D97B9 /* GridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B084DB83C7947057C3602BA /* GridView.swift */; };
 		42B37FE18C6247040CECEC8C /* MetadataView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B4926D50DEAED13A26ED134 /* MetadataView.swift */; };
+		443CFA98ABED7B27525F382A /* VideoShareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4BF6863C570C0339E985580 /* VideoShareTests.swift */; };
 		455EA7E5B8AF77DDEE336CAD /* DemoVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A50F4B12A4EA8D4AA5382B /* DemoVideo.swift */; };
 		465AE210D6BBA00654701986 /* Identifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 119D1EF0AEDF717AA968FA02 /* Identifiers.swift */; };
 		47345625DA380AA4EBF45B26 /* ServerInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63468FFA7B8E1C5D03014481 /* ServerInfo.swift */; };
@@ -65,6 +67,7 @@
 		6954BF4F07F64E857CBB83E1 /* GalleryContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3FDED3D3BCDD4B020B1F728 /* GalleryContext.swift */; };
 		69CC6B4E2D805600F10D848F /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 628BA3571381A1AA3F77A30B /* AppModel.swift */; };
 		6A3B742AD2BD1B1D895821A5 /* GridFilterMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = F962120A201FA673955966F9 /* GridFilterMenu.swift */; };
+		6B79361C2E4ED64B2A27B75D /* VideoPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F7B5D92B7FCFE3A80D0702 /* VideoPlayback.swift */; };
 		6D8FA687AE31FCE5DF29D3DD /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EE8963688F674060F647AA1 /* AppModelTests.swift */; };
 		6E7B331CE45FB0A9362AC479 /* DemoServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 599FEDF95FAD720F9BC4FCF1 /* DemoServer.swift */; };
 		72829B27F2127ECCCA1DFA2A /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A765C420BB1B1EA92D0000 /* QRScannerView.swift */; };
@@ -104,6 +107,7 @@
 		BB5DC5D126D40E0910A7326A /* ShareModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A34C61527E03DB0F381ACABD /* ShareModel.swift */; };
 		C0306121544EF612A7CC06A6 /* GridModelFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1DD74A536B96ED380BF413C /* GridModelFilterTests.swift */; };
 		C1BFF38AD4DC6B2C2FAE7A8D /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48D0476B1543340B5CFDA442 /* ConnectView.swift */; };
+		C42E1C24272DCD117D2AB482 /* VideoPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11C360927930D376023F31C8 /* VideoPage.swift */; };
 		C4B7236D1EE815B24B70C7F5 /* PNGMetadataFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 165B4BA6815708A9BD1ED48F /* PNGMetadataFilter.swift */; };
 		C4F014FBD50E784F3EC62431 /* GridFilterUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAFF38887CDB29FBE8001F14 /* GridFilterUITests.swift */; };
 		C53DDDAB0DF7B91A60FF4C2B /* GalleryImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A676DCD8DB52B99AC63015CF /* GalleryImage.swift */; };
@@ -158,9 +162,11 @@
 		0F24A665892DAE2141D723F5 /* DiskCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskCache.swift; sourceTree = "<group>"; };
 		10EEB373DE084630A1CDB15B /* ShareProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareProgressView.swift; sourceTree = "<group>"; };
 		119D1EF0AEDF717AA968FA02 /* Identifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Identifiers.swift; sourceTree = "<group>"; };
+		11C360927930D376023F31C8 /* VideoPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPage.swift; sourceTree = "<group>"; };
 		128F024C828DDEFF6A52F067 /* ThumbnailCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailCell.swift; sourceTree = "<group>"; };
 		165B4BA6815708A9BD1ED48F /* PNGMetadataFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PNGMetadataFilter.swift; sourceTree = "<group>"; };
 		171978B8EBFA87F10D94ECC1 /* LazyBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LazyBox.swift; sourceTree = "<group>"; };
+		184DC68E2B118A3E430E3F44 /* VideoPlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackTests.swift; sourceTree = "<group>"; };
 		1A2874A68C6175275EA218E6 /* ZoomableImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomableImageView.swift; sourceTree = "<group>"; };
 		1A563134776ECD8DD8B78BB9 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		1B3DAA609508F8937BEB9CFE /* ImageDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDecoder.swift; sourceTree = "<group>"; };
@@ -229,6 +235,7 @@
 		A30637CEF7D57FC83655109C /* LaunchOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchOptions.swift; sourceTree = "<group>"; };
 		A34C61527E03DB0F381ACABD /* ShareModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareModel.swift; sourceTree = "<group>"; };
 		A4481D4C3D2DFE0AC925EF4B /* StubURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StubURLProtocol.swift; sourceTree = "<group>"; };
+		A4BF6863C570C0339E985580 /* VideoShareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoShareTests.swift; sourceTree = "<group>"; };
 		A58991A50F67A4250A20EFCA /* ThumbnailKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailKey.swift; sourceTree = "<group>"; };
 		A676DCD8DB52B99AC63015CF /* GalleryImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryImage.swift; sourceTree = "<group>"; };
 		A869FEF7DEB2BE0F8C57E29E /* ProjectsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsView.swift; sourceTree = "<group>"; };
@@ -253,6 +260,7 @@
 		CF7DE910D1D5CBE1CA1814F4 /* ViewerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerModel.swift; sourceTree = "<group>"; };
 		D07CF0FA58EE914F487F8BC1 /* ShareModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareModelTests.swift; sourceTree = "<group>"; };
 		D1440B43DF0C32CF9BC0D55D /* OriginalUpgraderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalUpgraderTests.swift; sourceTree = "<group>"; };
+		D5F7B5D92B7FCFE3A80D0702 /* VideoPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlayback.swift; sourceTree = "<group>"; };
 		DAA5ED2D4E3F7D04EBE8D2F9 /* ProjectsSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsSnapshot.swift; sourceTree = "<group>"; };
 		E2CB3D6AF0F310DF07010572 /* GridLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridLayoutTests.swift; sourceTree = "<group>"; };
 		E406AF3CF52BF8C6AF1F8FD1 /* ShareUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareUITests.swift; sourceTree = "<group>"; };
@@ -299,6 +307,8 @@
 				66433278B6A41FD12D39D5D2 /* OriginalUpgrader.swift */,
 				6FDD13FD39E43F74F47EC38E /* StoreOriginalUpgrader.swift */,
 				E7F03747F6573F821DC9C4DA /* UpgradeProgressRing.swift */,
+				11C360927930D376023F31C8 /* VideoPage.swift */,
+				D5F7B5D92B7FCFE3A80D0702 /* VideoPlayback.swift */,
 				CF7DE910D1D5CBE1CA1814F4 /* ViewerModel.swift */,
 				3870A7DE31754B6BD230D1AC /* ViewerPage.swift */,
 				FE6A5A823DA3E2AA9A7A7123 /* ViewerView.swift */,
@@ -499,6 +509,8 @@
 				E5D0287E0C4ED22556DAD838 /* ThumbnailPipelineTests.swift */,
 				F9703C898A29679923E2455A /* VideoClientTests.swift */,
 				CD43CA075F7861CDF6297194 /* VideoMetadataFilterTests.swift */,
+				184DC68E2B118A3E430E3F44 /* VideoPlaybackTests.swift */,
+				A4BF6863C570C0339E985580 /* VideoShareTests.swift */,
 				7146E7A0A4446FFE85EAE54F /* VideoStoreTests.swift */,
 				9616CF766ABA8BCF209C4397 /* ViewerModelTests.swift */,
 				FF4851980372051A11CC064A /* ZoomUpgradeGateTests.swift */,
@@ -820,6 +832,8 @@
 				7D4F804BE8305330079B5D72 /* VideoCache.swift in Sources */,
 				500531D1AA31896BC7BBE771 /* VideoDownload.swift in Sources */,
 				61750EADEF8B467D4C30C504 /* VideoMetadataFilter.swift in Sources */,
+				C42E1C24272DCD117D2AB482 /* VideoPage.swift in Sources */,
+				6B79361C2E4ED64B2A27B75D /* VideoPlayback.swift in Sources */,
 				3C71405655B7549E18A4B7DD /* VideoStore.swift in Sources */,
 				89F18FED5DF07B44ACB860FE /* ViewerModel.swift in Sources */,
 				5C7950D749809A5E8B008387 /* ViewerPage.swift in Sources */,
@@ -862,6 +876,8 @@
 				5C2780E26616B166F7287E8C /* ThumbnailPipelineTests.swift in Sources */,
 				0337ABCF80086585D6D5D628 /* VideoClientTests.swift in Sources */,
 				E482F26A916A1E4DB5C31B18 /* VideoMetadataFilterTests.swift in Sources */,
+				23F6FE59091C47719B71DAFC /* VideoPlaybackTests.swift in Sources */,
+				443CFA98ABED7B27525F382A /* VideoShareTests.swift in Sources */,
 				D97CEB2568E5EC8E2CF43E67 /* VideoStoreTests.swift in Sources */,
 				A186A90A8C133E2D85C5675E /* ViewerModelTests.swift in Sources */,
 				5179DF5872FE3404201F6EFD /* ZoomUpgradeGateTests.swift in Sources */,
@@ -1030,7 +1046,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Atelier Gallery";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Scan the pairing code shown in Atelier on your Mac.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save full-resolution images from Atelier to your photo library.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save full-resolution images and videos from Atelier to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -1138,7 +1154,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Atelier Gallery";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Scan the pairing code shown in Atelier on your Mac.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save full-resolution images from Atelier to your photo library.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save full-resolution images and videos from Atelier to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

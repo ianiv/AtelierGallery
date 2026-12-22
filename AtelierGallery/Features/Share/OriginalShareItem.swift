@@ -2,7 +2,7 @@ import LinkPresentation
 import UIKit
 import UniformTypeIdentifiers
 
-/// The share sheet's item: the PNG's file URL, so the sheet offers Save Image and uses the file's name, with link
+/// The share sheet's item: the file's URL, so the sheet offers Save Image (or Save Video) and uses the file's name, with link
 /// metadata that titles the sheet and shows the small thumbnail instead of decoding the original. The metadata has no
 /// URL: the sheet would show a file URL's name again below the title.
 ///
@@ -11,11 +11,13 @@ nonisolated final class OriginalShareItem: NSObject, UIActivityItemSource, Senda
   private let url: URL
   private let title: String
   private let icon: UIImage?
+  private let type: UTType
 
   init(url: URL, title: String, icon: UIImage?) {
     self.url = url
     self.title = title
     self.icon = icon
+    type = UTType(filenameExtension: url.pathExtension) ?? .data
   }
 
   func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any {
@@ -33,7 +35,7 @@ nonisolated final class OriginalShareItem: NSObject, UIActivityItemSource, Senda
     _ activityViewController: UIActivityViewController,
     dataTypeIdentifierForActivityType activityType: UIActivity.ActivityType?
   ) -> String {
-    UTType.png.identifier
+    type.identifier
   }
 
   func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? {

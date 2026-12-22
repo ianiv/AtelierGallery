@@ -51,6 +51,12 @@ nonisolated struct OriginalCache: Sendable {
     return OriginalFile(url: url, filename: name, isPoster: names.contains(Self.posterMarker))
   }
 
+  /// Whether a download of `key` has finished, without counting as a use.
+  func hasFile(for key: OriginalKey) -> Bool {
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: folder(for: key).path(percentEncoded: false))) ?? []
+    return names.contains { !$0.hasPrefix(".") && $0 != Self.strippedFolderName }
+  }
+
   /// A new, not yet created folder for one download to write into.
   func makeStagingFolder() -> URL {
     directory.appending(components: Self.stagingName, UUID().uuidString, directoryHint: .isDirectory)

@@ -22,10 +22,10 @@ protocol SharePresenting: AnyObject {
   func present(_ item: ShareItem, completion: @escaping () -> Void)
 }
 
-/// One viewer's share: gets the original (and strips its metadata, if asked) while a modal shows progress, then hands
-/// the file to the share sheet once the modal has gone.
+/// One viewer's share: gets the original, or a video's file, (and strips its metadata, if asked) while a modal shows
+/// progress, then hands the file to the share sheet once the modal has gone.
 ///
-/// An original already on disk skips the modal. If the app leaves the foreground and the download is cut off, it
+/// A file already on disk skips the modal. If the app leaves the foreground and the download is cut off, it
 /// starts again once when the app returns.
 @Observable
 final class ShareModel {
@@ -35,7 +35,7 @@ final class ShareModel {
   typealias Strip = @Sendable (OriginalFile, OriginalKey) async throws -> OriginalFile
 
   enum Step: Equatable {
-    /// The original is on its way; its `OriginalDownload` says how far.
+    /// The file is on its way; its `OriginalDownload`, or a video's `VideoDownload`, says how far.
     case fetching
     /// Removing metadata from the downloaded original.
     case preparing
@@ -58,6 +58,8 @@ final class ShareModel {
     let image: GalleryImage
     let project: ProjectID
     let removesMetadata: Bool
+    /// Shares the video's file rather than its poster frame.
+    let sharesVideo: Bool
 
     var key: OriginalKey { OriginalKey(project: project, image: image.id) }
   }
@@ -70,6 +72,7 @@ final class ShareModel {
   private(set) var phase = Phase.idle
   private(set) var request: Request?
   let downloads: OriginalDownloads
+  let videoDownloads: VideoDownloads?
   @ObservationIgnored let presenter: any SharePresenting
 
   /// Fed from the scene phase. A share that finishes while this is false waits for it to be true.
@@ -80,6 +83,8 @@ final class ShareModel {
   }
 
   @ObservationIgnored private let store: OriginalStore
+  @ObservationIgnored private let videos: VideoStore?
+  @ObservationIgnored private let stripVideo: Strip
   @ObservationIgnored private let runInBackground: BackgroundRunner
   @ObservationIgnored private let thumbnail: Thumbnail
   @ObservationIgnored private let strip: Strip
@@ -93,25 +98,36 @@ final class ShareModel {
 
   init(
     store: OriginalStore,
+    videos: VideoStore? = nil,
     presenter: any SharePresenting,
     preparingDelay: Duration = ShareModel.preparingDelay,
     runInBackground: @escaping BackgroundRunner = { try await BackgroundExecution.run(named: $0, operation: $1) },
     thumbnail: @escaping Thumbnail = { _, _ in nil },
-    strip: Strip? = nil
+    strip: Strip? = nil,
+    stripVideo: Strip? = nil
   ) {
     self.store = store
+    self.videos = videos
     downloads = store.downloads
+    videoDownloads = videos?.downloads
     self.presenter = presenter
     self.preparingDelay = preparingDelay
     self.runInBackground = runInBackground
     self.thumbnail = thumbnail
     let cache = store.cache
     self.strip = strip ?? { file, key in try await cache.strippedCopy(of: file, for: key) }
+    let videoCache = videos?.cache
+    self.stripVideo =
+      stripVideo ?? { file, key in
+        guard let videoCache else { throw GalleryError.storageFailure("Videos aren't available.") }
+        return try await videoCache.strippedCopy(of: file, for: key)
+      }
   }
 
   convenience init(context: GalleryContext) {
     self.init(
       store: context.originals,
+      videos: context.videos,
       presenter: SharePresenter(),
       thumbnail: { image, project in
         let key = context.thumbnailKey(image, in: project, size: .small)
@@ -129,21 +145,26 @@ final class ShareModel {
     }
   }
 
-  /// Shares `image`'s original, or does nothing if a share is already under way.
-  func start(_ image: GalleryImage, in project: ProjectID, removingMetadata: Bool) {
+  /// Shares `image`'s original, or its video file when `asVideo`, or does nothing if a share is already under way.
+  func start(_ image: GalleryImage, in project: ProjectID, removingMetadata: Bool, asVideo: Bool = false) {
     guard phase == .idle else { return }
-    let request = Request(image: image, project: project, removesMetadata: removingMetadata)
+    let request = Request(
+      image: image,
+      project: project,
+      removesMetadata: removingMetadata,
+      sharesVideo: asVideo && videos != nil
+    )
     self.request = request
     hasResumed = false
     resumesOnActive = false
-    downloads.download(for: request.key).dismissError()
+    dismissError(for: request)
     preview = Task { await thumbnail(image.id, project) }
     launch(request, as: .checking(request.key))
   }
 
   func retry() {
-    guard case .working(let key, .failed) = phase, let request else { return }
-    downloads.download(for: key).dismissError()
+    guard case .working(let key, .failed) = phase, let request, request.key == key else { return }
+    dismissError(for: request)
     hasResumed = false
     launch(request, as: .working(key, .fetching))
   }
@@ -158,7 +179,7 @@ final class ShareModel {
     preview?.cancel()
     preview = nil
     resumesOnActive = false
-    if let request { downloads.download(for: request.key).dismissError() }
+    if let request { dismissError(for: request) }
     request = nil
     phase = .idle
   }
@@ -172,7 +193,20 @@ final class ShareModel {
     }
   }
 
+  /// The fetch view's state for `request`: the original's download, or the video's.
+  func videoDownload(for request: Request) -> VideoDownload? {
+    request.sharesVideo ? videoDownloads?.download(for: request.key) : nil
+  }
+
   // MARK: - Private
+
+  private func dismissError(for request: Request) {
+    if let video = videoDownload(for: request) {
+      video.dismissError()
+    } else {
+      downloads.download(for: request.key).dismissError()
+    }
+  }
 
   private func launch(_ request: Request, as phase: Phase) {
     let id = UUID()
@@ -184,7 +218,14 @@ final class ShareModel {
 
   private func run(_ request: Request, attempt id: UUID) async {
     let key = request.key
-    if let cached = await store.cachedFile(for: key.image, in: key.project) {
+    let videos = request.sharesVideo ? videos : nil
+    let cached =
+      if let videos {
+        await videos.cachedFile(for: key.image, in: key.project)
+      } else {
+        await store.cachedFile(for: key.image, in: key.project)
+      }
+    if let cached {
       guard attempt == id else { return }
       await deliver(cached, for: request, attempt: id)
       return
@@ -193,8 +234,9 @@ final class ShareModel {
     phase = .working(key, .fetching)
     let store = store
     do {
-      let file = try await runInBackground("Share original") {
-        try await store.file(for: key.image, in: key.project)
+      let file = try await runInBackground(videos == nil ? "Share original" : "Share video") {
+        if let videos { return try await videos.file(for: key.image, in: key.project) }
+        return try await store.file(for: key.image, in: key.project)
       }
       guard attempt == id else { return }
       await deliver(file, for: request, attempt: id)
@@ -210,7 +252,7 @@ final class ShareModel {
     if request.removesMetadata {
       let reveal = revealPreparing(for: key, attempt: id)
       do {
-        file = try await strip(original, key)
+        file = try await (request.sharesVideo ? stripVideo : strip)(original, key)
       } catch {
         reveal.cancel()
         guard attempt == id else { return }
@@ -222,7 +264,7 @@ final class ShareModel {
     }
     let icon = await previewImage()
     guard attempt == id else { return }
-    let title = request.image.isVideo ? "Poster Frame · \(file.filename)" : file.filename
+    let title = request.image.isVideo && !request.sharesVideo ? "Poster Frame · \(file.filename)" : file.filename
     let item = ShareItem(file: file, title: title, icon: icon)
     if case .checking = phase {
       present(item)
@@ -252,7 +294,7 @@ final class ShareModel {
     if wasCutOff, wasInactiveDuringAttempt || !isSceneActive, !hasResumed {
       hasResumed = true
       phase = .working(key, .fetching)
-      downloads.download(for: key).dismissError()
+      dismissError(for: request)
       if isSceneActive {
         launch(request, as: .working(key, .fetching))
       } else {
@@ -273,7 +315,7 @@ final class ShareModel {
       phase = .handingOff(item)
     } else if resumesOnActive, let request {
       resumesOnActive = false
-      downloads.download(for: request.key).dismissError()
+      dismissError(for: request)
       launch(request, as: .working(request.key, .fetching))
     }
   }

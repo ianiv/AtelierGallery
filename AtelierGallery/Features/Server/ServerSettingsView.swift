@@ -45,8 +45,8 @@ struct ServerSettingsView: View {
           } footer: {
             Text(
               removesMetadata
-                ? "To keep metadata for one image, touch and hold Share and choose Share with Metadata."
-                : "To remove metadata for one image, touch and hold Share and choose Share without Metadata."
+                ? "To keep metadata for one image or video, touch and hold Share and choose the “with Metadata” option."
+                : "To remove metadata for one image or video, touch and hold Share and choose the “without Metadata” option."
             )
           }
           Section {

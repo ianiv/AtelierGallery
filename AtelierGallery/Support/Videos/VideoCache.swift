@@ -20,6 +20,10 @@ nonisolated struct VideoCache: Sendable {
     storage.file(for: key)
   }
 
+  func hasFile(for key: OriginalKey) -> Bool {
+    storage.hasFile(for: key)
+  }
+
   func makeStagingFolder() -> URL {
     storage.makeStagingFolder()
   }

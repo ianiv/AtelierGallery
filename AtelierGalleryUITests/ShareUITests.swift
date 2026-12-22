@@ -157,9 +157,11 @@ final class ShareUITests: XCTestCase {
     let toggle = app.switches["settings.removeMetadata"]
     XCTAssertTrue(toggle.waitForExistence(timeout: 5))
     XCTAssertEqual(toggle.value as? String, "1", "Removing metadata should be on by default")
-    let keep = app.staticTexts["To keep metadata for one image, touch and hold Share and choose Share with Metadata."]
+    let keep = app.staticTexts[
+      "To keep metadata for one image or video, touch and hold Share and choose the “with Metadata” option."
+    ]
     let remove = app.staticTexts[
-      "To remove metadata for one image, touch and hold Share and choose Share without Metadata."
+      "To remove metadata for one image or video, touch and hold Share and choose the “without Metadata” option."
     ]
     XCTAssertTrue(keep.waitForExistence(timeout: 5))
     app.swipeUp()
@@ -223,8 +225,9 @@ final class ShareUITests: XCTestCase {
     save("share-retry-upgraded")
   }
 
+  /// An older Mac that doesn't serve videos.
   @MainActor func testVideoSharesItsPosterFrame() throws {
-    let app = launch(["-AGRoute", "viewer:\(Self.project)/12984"])
+    let app = launch(["-AGRoute", "viewer:\(Self.project)/12984", "-AGDemoScenario", "no-video"])
     let share = shareButton(app)
     XCTAssertEqual(share.label, "Share Poster Frame")
     share.tap()

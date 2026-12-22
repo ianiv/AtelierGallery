@@ -31,7 +31,7 @@ struct ShareProgressView: View {
     .accessibilityIdentifier("share.progress")
   }
 
-  private var isPoster: Bool { share.request?.image.isVideo ?? false }
+  private var isPoster: Bool { share.request.map { $0.image.isVideo && !$0.sharesVideo } ?? false }
 
   private var noun: String { isPoster ? "Poster Frame" : "Original" }
 
@@ -39,9 +39,15 @@ struct ShareProgressView: View {
   private var status: some View {
     switch share.phase {
     case .working(let key, .fetching):
-      let download = share.downloads.download(for: key)
-      RetryCountdownTimeline(download: download) { date in
-        fetching(download, at: date)
+      if let request = share.request, let video = share.videoDownload(for: request) {
+        RetryCountdownTimeline(isWaiting: video.isWaitingToRetry) { date in
+          fetching(video, at: date)
+        }
+      } else {
+        let download = share.downloads.download(for: key)
+        RetryCountdownTimeline(isWaiting: download.isWaitingToRetry) { date in
+          fetching(download, at: date)
+        }
       }
     case .working(_, .preparing), .checking:
       StatusRow(symbol: nil, title: "Preparing…", status: "Removing metadata")
@@ -75,9 +81,38 @@ struct ShareProgressView: View {
     }
   }
 
+  @ViewBuilder
+  private func fetching(_ download: VideoDownload, at date: Date) -> some View {
+    switch download.state {
+    case .waitingToRetry(let attempt, let delay):
+      StatusRow(
+        symbol: "hourglass",
+        title: "Mac Is Busy",
+        status: OriginalDownloadStatus.retryMessage(attempt: attempt, retryDate: download.retryDate, at: date),
+        progress: retryProgress(delay: delay, retryDate: download.retryDate, at: date)
+      )
+    case .downloading:
+      StatusRow(
+        symbol: "arrow.down.circle",
+        title: "Getting Video",
+        status: VideoStatusText.downloading(download.fraction),
+        progress: download.fraction
+      )
+    case .preparing(let progress):
+      StatusRow(symbol: nil, title: "Getting Video", status: VideoStatusText.preparing(progress), progress: progress)
+    case .idle, .ready, .failed:
+      StatusRow(symbol: nil, title: "Getting Video", status: VideoStatusText.preparing(nil))
+    }
+  }
+
   /// How much of the wait before the next try has passed.
   private func retryProgress(_ download: OriginalDownload, at date: Date) -> Double? {
-    guard case .waitingToRetry(_, let delay) = download.state, let retryDate = download.retryDate else { return nil }
+    guard case .waitingToRetry(_, let delay) = download.state else { return nil }
+    return retryProgress(delay: delay, retryDate: download.retryDate, at: date)
+  }
+
+  private func retryProgress(delay: Duration, retryDate: Date?, at date: Date) -> Double? {
+    guard let retryDate else { return nil }
     let total = Double(delay.components.seconds) + Double(delay.components.attoseconds) / 1e18
     guard total > 0 else { return nil }
     return min(max(1 - retryDate.timeIntervalSince(date) / total, 0), 1)

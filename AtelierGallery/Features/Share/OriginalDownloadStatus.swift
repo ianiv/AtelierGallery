@@ -6,7 +6,7 @@ struct OriginalDownloadStatus: View {
   let isPoster: Bool
 
   var body: some View {
-    RetryCountdownTimeline(download: download) { date in
+    RetryCountdownTimeline(isWaiting: download.isWaitingToRetry) { date in
       let message = message(at: date)
       HStack(spacing: 10) {
         UpgradeProgressRing(progress: download.fraction, isBare: true)
@@ -36,7 +36,11 @@ struct OriginalDownloadStatus: View {
   /// "Trying again in N s (k of 3)" while the store waits out a busy Mac, counting down to `retryDate`.
   static func retryMessage(for download: OriginalDownload, at date: Date) -> String? {
     guard case .waitingToRetry(let attempt, _) = download.state else { return nil }
-    let remaining = (download.retryDate ?? date).timeIntervalSince(date)
+    return retryMessage(attempt: attempt, retryDate: download.retryDate, at: date)
+  }
+
+  static func retryMessage(attempt: Int, retryDate: Date?, at date: Date) -> String {
+    let remaining = (retryDate ?? date).timeIntervalSince(date)
     let seconds = max(Int(remaining.rounded(.up)), 1)
     return "Trying again in \(seconds) s (\(attempt) of \(OriginalStore.maxRetries))"
   }
@@ -54,14 +58,14 @@ struct OriginalDownloadStatus: View {
   }
 }
 
-/// Redraws `content` every second while `download` waits to retry, so its countdown stays current, and only when the
+/// Redraws `content` every second while a download waits to retry, so its countdown stays current, and only when the
 /// download changes otherwise.
 struct RetryCountdownTimeline<Content: View>: View {
-  let download: OriginalDownload
+  let isWaiting: Bool
   @ViewBuilder let content: (Date) -> Content
 
   var body: some View {
-    if case .waitingToRetry = download.state {
+    if isWaiting {
       TimelineView(.periodic(from: .now, by: 1)) { timeline in
         content(timeline.date)
       }
