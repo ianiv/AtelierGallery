@@ -20,6 +20,12 @@ nonisolated enum DemoScenario: String, Sendable, CaseIterable {
   case noRating = "no-rating"
   /// Every rating change is refused as busy.
   case ratingFails = "rating-fails"
+  /// An older Atelier whose /info doesn't list video, so videos show their poster frame only.
+  case noVideo = "no-video"
+  /// Every video's encode fails.
+  case videoFails = "video-fails"
+  /// Videos take a while to prepare and to download.
+  case videoSlow = "video-slow"
 }
 
 /// A made-up Atelier library, served by `DemoServer` at `https://demo.atelier.invalid/gallery/v1`.

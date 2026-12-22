@@ -31,6 +31,7 @@ nonisolated struct DemoServer: Sendable {
   /// How long an original takes, split evenly between rendering it and sending it.
   let originalTime: Duration
   private let originalRequests = RequestCounter()
+  let videoRequests = RequestCounter()
   private let ratings = RatingOverrides()
 
   init(scenario: DemoScenario, latency: Duration, originalTime: Duration = .zero) {
@@ -41,7 +42,7 @@ nonisolated struct DemoServer: Sendable {
 
   var effectiveLatency: Duration { scenario == .slow ? latency + .seconds(2) : latency }
 
-  func respond(to request: URLRequest) throws(URLError) -> DemoResponse {
+  func respond(to request: URLRequest) async throws(URLError) -> DemoResponse {
     if scenario == .offline { throw URLError(.cannotFindHost) }
     guard request.value(forHTTPHeaderField: "Authorization") == "Bearer \(DemoFixtures.token)", scenario != .unauthorized
     else { return DemoResponse(status: 401) }
@@ -66,10 +67,10 @@ nonisolated struct DemoServer: Sendable {
       response.headers["Allow"] = "GET, HEAD"
       return response
     }
-    return route(parts, query: query, body: isRating ? Self.body(of: request) : nil)
+    return await route(parts, query: query, body: isRating ? Self.body(of: request) : nil, request: request)
   }
 
-  private func route(_ parts: [String], query: [URLQueryItem], body: Data?) -> DemoResponse {
+  private func route(_ parts: [String], query: [URLQueryItem], body: Data?, request: URLRequest) async -> DemoResponse {
     func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
     if parts == ["info"] { return info() }
     if parts == ["projects"] { return json(ProjectList(projects: DemoFixtures.projects.map(DemoFixtures.summary))) }
@@ -92,6 +93,8 @@ nonisolated struct DemoServer: Sendable {
       return thumbnail(at: index, in: project, size: size)
     case "original" where parts.count == 5:
       return original(at: index, in: project)
+    case "video" where parts.count == 5:
+      return await video(at: index, in: project, ifNoneMatch: request.value(forHTTPHeaderField: "If-None-Match"))
     default:
       return error(404, "not_found", "Not found.")
     }
@@ -105,7 +108,8 @@ nonisolated struct DemoServer: Sendable {
         serverName: DemoFixtures.serverName,
         appVersion: DemoFixtures.appVersion,
         thumbnailSizes: ThumbnailSize.allCases.map(\.rawValue),
-        capabilities: scenario == .noRating ? [] : [ServerInfo.ratingCapability]
+        capabilities: (scenario == .noRating ? [] : [ServerInfo.ratingCapability])
+          + (scenario == .noVideo ? [] : [ServerInfo.videoCapability])
       )
     )
   }
@@ -213,12 +217,9 @@ nonisolated struct DemoServer: Sendable {
     let data = rendered.cgImage.flatMap {
       DemoPNG.encode($0, prompt: image.prompt, model: image.model, seed: UInt32(truncatingIfNeeded: image.seed))
     }
-    let name = "\(project.name) \(index)-\(image.seed).png"
-    let ascii = String(name.unicodeScalars.map { $0.isASCII ? Character($0) : "_" })
-    let encoded = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ascii
     var headers = [
       "Content-Type": "image/png",
-      "Content-Disposition": "attachment; filename=\"\(ascii)\"; filename*=UTF-8''\(encoded)",
+      "Content-Disposition": Self.contentDisposition("\(project.name) \(index)-\(image.seed).png"),
     ]
     if image.isVideo { headers["X-Atelier-Poster"] = "1" }
     return DemoResponse(
@@ -230,19 +231,25 @@ nonisolated struct DemoServer: Sendable {
     )
   }
 
-  private func json(_ value: some Encodable) -> DemoResponse {
+  static func contentDisposition(_ name: String) -> String {
+    let ascii = String(name.unicodeScalars.map { $0.isASCII ? Character($0) : "_" })
+    let encoded = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ascii
+    return "attachment; filename=\"\(ascii)\"; filename*=UTF-8''\(encoded)"
+  }
+
+  func json(_ value: some Encodable) -> DemoResponse {
     let body = (try? GalleryJSON.encoder().encode(value)) ?? Data()
     return DemoResponse(status: 200, headers: ["Content-Type": "application/json", "Cache-Control": "no-store"], body: body)
   }
 
-  private func error(_ status: Int, _ code: String, _ message: String) -> DemoResponse {
+  func error(_ status: Int, _ code: String, _ message: String) -> DemoResponse {
     let body = APIErrorBody(error: .init(code: code, message: message))
     var response = json(body)
     response.status = status
     return response
   }
 
-  private static func render(_ image: GalleryImage, index: Int, shortSide: Double) -> UIImage {
+  static func render(_ image: GalleryImage, index: Int, shortSide: Double) -> UIImage {
     let aspect = image.aspectRatio
     let size = aspect >= 1 ? CGSize(width: shortSide * aspect, height: shortSide) : CGSize(width: shortSide, height: shortSide / aspect)
     let format = UIGraphicsImageRendererFormat()
@@ -284,7 +291,7 @@ private nonisolated final class RatingOverrides: Sendable {
 }
 
 /// Counts requests per path, shared by every copy of a `DemoServer`.
-private nonisolated final class RequestCounter: Sendable {
+nonisolated final class RequestCounter: Sendable {
   private let counts = Mutex<[String: Int]>([:])
 
   /// Records one more request for `path` and returns how many there have been.

@@ -21,7 +21,12 @@ nonisolated final class DemoURLProtocol: URLProtocol {
     let task = Task {
       try? await Task.sleep(for: server.effectiveLatency)
       guard !Task.isCancelled else { return }
-      let result = Result { () throws(URLError) in try server.respond(to: request) }
+      let result: Result<DemoResponse, URLError>
+      do throws(URLError) {
+        result = .success(try await server.respond(to: request))
+      } catch {
+        result = .failure(error)
+      }
       if case .success(let response) = result, response.renderTime > .zero {
         try? await Task.sleep(for: response.renderTime)
         guard !Task.isCancelled else { return }

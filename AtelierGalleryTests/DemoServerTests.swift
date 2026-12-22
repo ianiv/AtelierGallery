@@ -18,7 +18,7 @@ struct DemoServerTests {
       var components = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
       components?.host = DemoFixtures.host
       request.url = components?.url
-      let response = try server.respond(to: request)
+      let response = try await server.respond(to: request)
       return StubResponse(status: response.status, headers: response.headers, body: response.body)
     }
     let endpoint = GalleryEndpoint(baseURL: stub.baseURL, token: DemoFixtures.token)
@@ -144,7 +144,7 @@ struct DemoServerTests {
     }
   }
 
-  @Test func allowsOnlyPutOnRatingsAndOnlyGetElsewhere() throws {
+  @Test func allowsOnlyPutOnRatingsAndOnlyGetElsewhere() async throws {
     let server = DemoServer(scenario: .normal, latency: .zero)
     let project = DemoFixtures.projects[0]
     let image = DemoFixtures.imageID(at: 0, in: project)
@@ -157,22 +157,73 @@ struct DemoServerTests {
       return request
     }
     let rating = imageURL.appending(component: "rating")
-    let get = try server.respond(to: request(rating, "GET"))
+    let get = try await server.respond(to: request(rating, "GET"))
     #expect(get.status == 405)
     #expect(get.headers["Allow"] == "PUT")
-    let put = try server.respond(to: request(imageURL, "PUT", body: #"{"rating":3}"#))
+    let put = try await server.respond(to: request(imageURL, "PUT", body: #"{"rating":3}"#))
     #expect(put.status == 405)
     #expect(put.headers["Allow"] == "GET, HEAD")
-    #expect(try server.respond(to: request(rating, "PUT", body: #"{"rating":2.5}"#)).status == 400)
-    #expect(try server.respond(to: request(rating, "PUT", body: #"{"rating":6}"#)).status == 400)
-    #expect(try server.respond(to: request(rating, "PUT", body: #"{"rating":true}"#)).status == 400)
-    #expect(try server.respond(to: request(rating, "PUT", body: #"{"rating":3}"#)).status == 200)
+    #expect(try await server.respond(to: request(rating, "PUT", body: #"{"rating":2.5}"#)).status == 400)
+    #expect(try await server.respond(to: request(rating, "PUT", body: #"{"rating":6}"#)).status == 400)
+    #expect(try await server.respond(to: request(rating, "PUT", body: #"{"rating":true}"#)).status == 400)
+    #expect(try await server.respond(to: request(rating, "PUT", body: #"{"rating":3}"#)).status == 200)
   }
 
   @Test func rejectsTheWrongToken() async {
     let server = DemoServer(scenario: .normal, latency: .zero)
     var request = URLRequest(url: DemoFixtures.baseURL.appending(component: "info"))
     request.setValue("Bearer wrong", forHTTPHeaderField: "Authorization")
-    #expect((try? server.respond(to: request))?.status == 401)
+    #expect((try? await server.respond(to: request))?.status == 401)
+  }
+
+  @Test func advertisesVideoUnlessTheScenarioIsAnOlderMac() async throws {
+    let current = harness()
+    let older = harness(.noVideo)
+    #expect(try await current.client.info().supportsVideo)
+    #expect(try await !older.client.info().supportsVideo)
+  }
+
+  @Test func videoIsPreparedThenServedWithAnImmutableETag() async throws {
+    let harness = harness()
+    let project = DemoFixtures.projects[0]
+    let video = DemoFixtures.imageID(at: 16, in: project)
+    let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+    for answer in 1...DemoServer.videoPreparingAnswers {
+      let response = try await harness.client.video(video, in: project.id, into: directory)
+      let progress = Double(answer) / Double(DemoServer.videoPreparingAnswers + 1)
+      #expect(response == .preparing(progress: progress, retryAfter: .seconds(1)))
+    }
+    let response = try await harness.client.video(video, in: project.id, into: directory)
+    guard case .file(let file, let etag) = response else {
+      Issue.record("Expected the file, got \(response)")
+      return
+    }
+    #expect(etag == "\"v1-\(video.rawValue)-hevc\"")
+    #expect(file.filename == "Portraits 16-\(DemoFixtures.image(at: 16, in: project).seed).mp4")
+    #expect(try await harness.client.video(video, in: project.id, into: directory, ifNoneMatch: etag) == .notModified)
+  }
+
+  @Test func stillImagesAreNotVideos() async throws {
+    let harness = harness()
+    let project = DemoFixtures.projects[0]
+    let still = DemoFixtures.imageID(at: 0, in: project)
+    let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+    await #expect(throws: GalleryError.notFound(code: "not_a_video")) {
+      _ = try await harness.client.video(still, in: project.id, into: directory)
+    }
+  }
+
+  @Test func videoFailsScenarioFailsTheEncode() async throws {
+    let harness = harness(.videoFails)
+    let project = DemoFixtures.projects[0]
+    let video = DemoFixtures.imageID(at: 16, in: project)
+    let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+    guard case .preparing = try await harness.client.video(video, in: project.id, into: directory) else {
+      Issue.record("Expected preparing first")
+      return
+    }
+    await #expect(throws: GalleryError.server(status: 500, message: "The video couldn't be encoded.")) {
+      _ = try await harness.client.video(video, in: project.id, into: directory)
+    }
   }
 }
