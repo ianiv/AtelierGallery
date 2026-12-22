@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 
-/// The gallery API, contract v1.1. Every method throws `GalleryError` or `CancellationError`.
+/// The gallery API, contract v1.3. Every method throws `GalleryError` or `CancellationError`.
 nonisolated final class GalleryClient: Sendable {
   let endpoint: GalleryEndpoint
   private let session: URLSession
@@ -124,6 +124,68 @@ nonisolated final class GalleryClient: Sendable {
     )
   }
 
+  /// Asks for a video's file. While the Mac is still encoding it the answer is `.preparing`, and the caller asks
+  /// again after the server's Retry-After. A finished file is downloaded into `directory`, named from the server's
+  /// Content-Disposition. `progress` is called with 0...1 on an arbitrary thread, only while a file arrives.
+  @concurrent func video(
+    _ image: ImageID,
+    in project: ProjectID,
+    into directory: URL,
+    ifNoneMatch etag: String? = nil,
+    progress: (@Sendable (Double) -> Void)? = nil
+  ) async throws -> VideoResponse {
+    var request = makeRequest(
+      ["projects", project.rawValue, "images", image.rawValue, "video"],
+      timeout: GallerySession.originalTimeout,
+      accept: "video/mp4, video/quicktime, application/json"
+    )
+    if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+    let delegate = DownloadDelegate(progress: progress)
+    defer { delegate.finish() }
+    let temporaryURL: URL
+    let response: URLResponse
+    do {
+      (temporaryURL, response) = try await session.download(for: request, delegate: delegate)
+    } catch {
+      throw GalleryError.mapTransport(error)
+    }
+    defer { try? FileManager.default.removeItem(at: temporaryURL) }
+    guard let http = response as? HTTPURLResponse else { throw GalleryError.invalidResponse("Not an HTTP response.") }
+    let retryAfter = http.value(forHTTPHeaderField: "Retry-After")
+    switch http.statusCode {
+    case 200:
+      break
+    case 202:
+      let body = (try? Data(contentsOf: temporaryURL)) ?? Data()
+      let preparing = try decode(VideoPreparingBody.self, from: body)
+      return .preparing(progress: preparing.progress.map { min(max($0, 0), 1) }, retryAfter: RetryAfter.parse(retryAfter))
+    case 304:
+      return .notModified
+    default:
+      let body = (try? Data(contentsOf: temporaryURL)) ?? Data()
+      throw GalleryError(status: http.statusCode, body: body, retryAfter: retryAfter, notFoundMeansDisabled: false)
+    }
+    let filename =
+      ContentDisposition.filename(from: http.value(forHTTPHeaderField: "Content-Disposition"))
+      ?? "\(image.rawValue).\(http.mimeType == "video/quicktime" ? "mov" : "mp4")"
+    let destination = directory.appending(component: filename)
+    do {
+      let manager = FileManager.default
+      try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+      if manager.fileExists(atPath: destination.path(percentEncoded: false)) {
+        try manager.removeItem(at: destination)
+      }
+      try manager.moveItem(at: temporaryURL, to: destination)
+    } catch {
+      throw GalleryError.storageFailure(error.localizedDescription)
+    }
+    progress?(1)
+    return .file(
+      OriginalFile(url: destination, filename: filename, isPoster: false),
+      etag: http.value(forHTTPHeaderField: "ETag")
+    )
+  }
+
   // MARK: - Plumbing
 
   private func makeRequest(
@@ -181,6 +243,20 @@ private nonisolated struct RatingBody: Encodable {
   let rating: Int
 }
 
+private nonisolated struct VideoPreparingBody: Decodable {
+  let progress: Double?
+}
+
+/// What the Mac said about a video.
+nonisolated enum VideoResponse: Hashable, Sendable {
+  /// The whole file, downloaded.
+  case file(OriginalFile, etag: String?)
+  /// The Mac is encoding it; ask again after `retryAfter`. `progress` is 0...1 when the Mac knows it.
+  case preparing(progress: Double?, retryAfter: Duration?)
+  /// The file named by `ifNoneMatch` is still current.
+  case notModified
+}
+
 /// The token is sent on every request, so a redirect must never be followed to another origin.
 private nonisolated final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable {
   static let shared = RedirectRefusal()
@@ -204,9 +280,11 @@ private nonisolated final class DownloadDelegate: NSObject, URLSessionTaskDelega
     self.progress = progress
   }
 
+  /// Only a 200's body is the file; an error or a video's "preparing" answer is not progress.
   func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
     guard let progress else { return }
-    let observer = task.progress.observe(\.fractionCompleted, options: [.new]) { taskProgress, _ in
+    let observer = task.progress.observe(\.fractionCompleted, options: [.new]) { [weak task] taskProgress, _ in
+      guard (task?.response as? HTTPURLResponse)?.statusCode == 200 else { return }
       progress(min(max(taskProgress.fractionCompleted, 0), 1))
     }
     observation.withLock { $0 = observer }

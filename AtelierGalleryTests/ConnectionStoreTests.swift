@@ -98,7 +98,8 @@ struct ConnectionStoreTests {
     let second = try store.pair(link("b.ts.net"))
     #expect(CacheLocations.all(for: first.id, root: cacheRoot).allSatisfy { !exists($0) })
     let trash = CacheLocations.trash(root: cacheRoot)
-    #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path(percentEncoded: false)).count == 3)
+    let kinds = CacheLocations.all(for: first.id, root: cacheRoot).count
+    #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path(percentEncoded: false)).count == kinds)
     try makeDirectories(CacheLocations.all(for: second.id, root: cacheRoot))
     await store.purgeStaleCaches()
     #expect(!exists(trash))

@@ -7,6 +7,7 @@ nonisolated final class GalleryContext: Sendable {
   let client: GalleryClient
   let thumbnails: ThumbnailPipeline
   let originals: OriginalStore
+  let videos: VideoStore
   let cacheRoot: URL
 
   init(
@@ -14,12 +15,14 @@ nonisolated final class GalleryContext: Sendable {
     client: GalleryClient,
     thumbnails: ThumbnailPipeline,
     originals: OriginalStore,
+    videos: VideoStore? = nil,
     cacheRoot: URL = CacheLocations.defaultRoot
   ) {
     self.serverID = serverID
     self.client = client
     self.thumbnails = thumbnails
     self.originals = originals
+    self.videos = videos ?? VideoStore(client: client, directory: CacheLocations.videos(for: serverID, root: cacheRoot))
     self.cacheRoot = cacheRoot
   }
 

@@ -173,7 +173,7 @@ extension OriginalStore.Fetcher {
 }
 
 /// Passes on progress only when it has moved by at least a percent, so a large download doesn't flood the main actor.
-private nonisolated final class ProgressThrottle: Sendable {
+nonisolated final class ProgressThrottle: Sendable {
   private let last = Mutex<Double>(-1)
 
   func shouldReport(_ fraction: Double) -> Bool {

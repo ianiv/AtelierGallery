@@ -15,6 +15,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
   case incompatibleAPI(api: String, version: Int)
   case invalidResponse(String)
   case storageFailure(String)
+  /// The Mac was still preparing a video when the app stopped waiting.
+  case preparationTimedOut
 
   /// Failures that mean the Mac can't be reached right now, as opposed to the Mac refusing the request.
   var isConnectivityProblem: Bool {
@@ -47,6 +49,7 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
     case .incompatibleAPI: isOtherAPI ? "Not an Atelier Gallery" : "Update Needed"
     case .invalidResponse: "Unexpected Response"
     case .storageFailure: "Couldn't Save File"
+    case .preparationTimedOut: "Video Took Too Long"
     }
   }
 
@@ -66,10 +69,12 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
       "Atelier refused this device. Only devices on your own tailnet, signed in to the Mac's Tailscale account, are allowed."
     case .galleryDisabled:
       "Atelier is running, but its Gallery app setting is turned off."
-    case .notFound(let code):
-      code == "project_not_found"
-        ? "This project is no longer in Atelier. It may have been renamed or deleted."
-        : "Atelier couldn't find this item. It may have been deleted."
+    case .notFound(let code) where code == "project_not_found":
+      "This project is no longer in Atelier. It may have been renamed or deleted."
+    case .notFound(let code) where code == "not_a_video":
+      "Atelier says this item is a still image, not a video."
+    case .notFound:
+      "Atelier couldn't find this item. It may have been deleted."
     case .busy:
       "Atelier is busy rendering other images."
     case .badRequest(let message):
@@ -84,6 +89,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
       "Atelier sent a response this app couldn't read. \(detail)"
     case .storageFailure(let detail):
       "The file couldn't be saved on this device. \(detail)"
+    case .preparationTimedOut:
+      "Atelier was still preparing the video when this app stopped waiting."
     }
   }
 
@@ -116,6 +123,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
       "Try again. If it keeps happening, update Atelier and Atelier Gallery."
     case .storageFailure:
       "Free some space on this device, then try again."
+    case .preparationTimedOut:
+      "Try again in a few minutes. The Mac keeps working on the video."
     }
   }
 

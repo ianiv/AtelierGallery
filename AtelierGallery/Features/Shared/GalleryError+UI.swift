@@ -12,6 +12,7 @@ extension GalleryError {
     case .busy: "hourglass"
     case .incompatibleAPI: "arrow.triangle.2.circlepath"
     case .notFound: "questionmark.folder"
+    case .preparationTimedOut: "clock.badge.exclamationmark"
     case .badRequest, .server, .invalidResponse, .storageFailure: "exclamationmark.triangle"
     }
   }

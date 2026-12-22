@@ -4,7 +4,7 @@ import Foundation
 nonisolated enum CacheLocations {
   static var defaultRoot: URL { URL.cachesDirectory }
 
-  private static let kinds = ["Thumbs", "Originals", "Listings"]
+  private static let kinds = ["Thumbs", "Originals", "Videos", "Listings"]
 
   static func thumbnails(for serverID: UUID, root: URL = defaultRoot) -> URL {
     directory("Thumbs", for: serverID, root: root)
@@ -12,6 +12,10 @@ nonisolated enum CacheLocations {
 
   static func originals(for serverID: UUID, root: URL = defaultRoot) -> URL {
     directory("Originals", for: serverID, root: root)
+  }
+
+  static func videos(for serverID: UUID, root: URL = defaultRoot) -> URL {
+    directory("Videos", for: serverID, root: root)
   }
 
   static func listings(for serverID: UUID, root: URL = defaultRoot) -> URL {

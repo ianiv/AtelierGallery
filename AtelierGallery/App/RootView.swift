@@ -63,7 +63,8 @@ struct RootView: View {
   private static func trimCaches(of context: GalleryContext) async {
     async let thumbnails: Void = context.thumbnails.trimDiskCache()
     async let originals: Void = context.originals.trimCache()
-    _ = await (thumbnails, originals)
+    async let videos: Void = context.videos.trimCache()
+    _ = await (thumbnails, originals, videos)
   }
 
   private static func originalUpgrader(for context: GalleryContext) -> any OriginalUpgrader {

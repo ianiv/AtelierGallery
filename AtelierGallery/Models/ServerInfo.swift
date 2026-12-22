@@ -4,6 +4,7 @@ nonisolated struct ServerInfo: Codable, Hashable, Sendable {
   static let expectedAPI = "atelier-gallery"
   static let supportedVersion = 1
   static let ratingCapability = "rating"
+  static let videoCapability = "video"
 
   let api: String
   let version: Int
@@ -41,6 +42,9 @@ nonisolated struct ServerInfo: Codable, Hashable, Sendable {
 
   /// Whether the gallery token may set star ratings.
   var supportsRating: Bool { capabilities.contains(Self.ratingCapability) }
+
+  /// Whether the Mac serves video files, so the viewer can play them.
+  var supportsVideo: Bool { capabilities.contains(Self.videoCapability) }
 
   enum CodingKeys: String, CodingKey {
     case api
