@@ -16,7 +16,8 @@ struct VideoShareTests {
     videos server: FakeVideos,
     originals: FakeOriginals = FakeOriginals(),
     presenter: FakeSharePresenter = FakeSharePresenter(),
-    stripped: StripLog
+    stripped: StripLog,
+    leases: ((VideoLeases) -> Void)? = nil
   ) -> ShareModel {
     let originals = OriginalStore(cache: OriginalCache(directory: directory.appending(component: "o"))) { key, folder, progress in
       try await originals.download(key, into: folder, progress: progress)
@@ -26,6 +27,7 @@ struct VideoShareTests {
     let videos = VideoStore(cache: cache, timing: timing) { key, folder, progress in
       try await server.fetch(key, into: folder, progress: progress)
     }
+    leases?(videos.leases)
     return ShareModel(
       store: originals,
       videos: videos,
@@ -107,6 +109,23 @@ struct VideoShareTests {
     #expect(model.request?.sharesVideo == false)
     await wait { handOffItem(model) != nil }
     #expect(handOffItem(model)?.title.hasPrefix("Poster Frame · ") == true)
+  }
+
+  @Test func theSharedVideoIsKeptUntilTheShareEnds() async throws {
+    var leases: VideoLeases?
+    let presenter = FakeSharePresenter()
+    let model = makeModel(videos: FakeVideos(), presenter: presenter, stripped: StripLog()) { leases = $0 }
+    model.start(video, in: project, removingMetadata: false, asVideo: true)
+    #expect(leases?.heldKeys == [key])
+    await wait { handOffItem(model) != nil }
+    model.modalDidDismiss()
+    #expect(leases?.heldKeys == [key], "While the share sheet is up")
+    presenter.finish()
+    #expect(leases?.heldKeys.isEmpty == true)
+
+    model.start(video, in: project, removingMetadata: false, asVideo: true)
+    model.cancel()
+    #expect(leases?.heldKeys.isEmpty == true)
   }
 
   @Test func titlesFollowWhatIsShared() {

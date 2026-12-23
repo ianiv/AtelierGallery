@@ -33,7 +33,10 @@ struct ShareProgressView: View {
 
   private var isPoster: Bool { share.request.map { $0.image.isVideo && !$0.sharesVideo } ?? false }
 
-  private var noun: String { isPoster ? "Poster Frame" : "Original" }
+  private var noun: String {
+    if isPoster { return "Poster Frame" }
+    return share.request?.sharesVideo == true ? "Video" : "Original"
+  }
 
   @ViewBuilder
   private var status: some View {
@@ -84,24 +87,24 @@ struct ShareProgressView: View {
   @ViewBuilder
   private func fetching(_ download: VideoDownload, at date: Date) -> some View {
     switch download.state {
-    case .waitingToRetry(let attempt, let delay):
+    case .waitingToRetry(_, let delay):
       StatusRow(
         symbol: "hourglass",
         title: "Mac Is Busy",
-        status: OriginalDownloadStatus.retryMessage(attempt: attempt, retryDate: download.retryDate, at: date),
+        status: OriginalDownloadStatus.countdown(to: download.retryDate, at: date),
         progress: retryProgress(delay: delay, retryDate: download.retryDate, at: date)
       )
     case .downloading:
       StatusRow(
         symbol: "arrow.down.circle",
-        title: "Getting Video",
+        title: "Getting \(noun)",
         status: VideoStatusText.downloading(download.fraction),
         progress: download.fraction
       )
     case .preparing(let progress):
-      StatusRow(symbol: nil, title: "Getting Video", status: VideoStatusText.preparing(progress), progress: progress)
+      StatusRow(symbol: nil, title: "Getting \(noun)", status: VideoStatusText.preparing(progress), progress: progress)
     case .idle, .ready, .failed:
-      StatusRow(symbol: nil, title: "Getting Video", status: VideoStatusText.preparing(nil))
+      StatusRow(symbol: nil, title: "Getting \(noun)", status: VideoStatusText.preparing(nil))
     }
   }
 

@@ -84,6 +84,8 @@ final class ShareModel {
 
   @ObservationIgnored private let store: OriginalStore
   @ObservationIgnored private let videos: VideoStore?
+  /// Keeps the video being shared from being trimmed until the share ends.
+  @ObservationIgnored private var lease: VideoLease?
   @ObservationIgnored private let stripVideo: Strip
   @ObservationIgnored private let runInBackground: BackgroundRunner
   @ObservationIgnored private let thumbnail: Thumbnail
@@ -155,6 +157,7 @@ final class ShareModel {
       sharesVideo: asVideo && videos != nil
     )
     self.request = request
+    lease = request.sharesVideo ? videos?.leases.hold(request.key) : nil
     hasResumed = false
     resumesOnActive = false
     dismissError(for: request)
@@ -181,6 +184,7 @@ final class ShareModel {
     resumesOnActive = false
     if let request { dismissError(for: request) }
     request = nil
+    endLease()
     phase = .idle
   }
 
@@ -199,6 +203,11 @@ final class ShareModel {
   }
 
   // MARK: - Private
+
+  private func endLease() {
+    lease?.end()
+    lease = nil
+  }
 
   private func dismissError(for request: Request) {
     if let video = videoDownload(for: request) {
@@ -338,6 +347,7 @@ final class ShareModel {
       self.request = nil
       self.preview = nil
       self.work = nil
+      self.endLease()
       self.phase = .idle
     }
   }
