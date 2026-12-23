@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Observation
+import os
 
 /// Whether videos play muted. It lasts across launches and follows the player's own mute button.
 struct VideoMutePreference {
@@ -110,28 +111,63 @@ final class VideoPlayback {
   }
 }
 
+/// The calls `VideoAudioSession` makes on `AVAudioSession`, so tests can stand in for it and refuse what it refuses.
+protocol AudioSessionBackend: AnyObject {
+  func setCategory(
+    _ category: AVAudioSession.Category,
+    mode: AVAudioSession.Mode,
+    options: AVAudioSession.CategoryOptions
+  ) throws
+  func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws
+}
+
+extension AVAudioSession: AudioSessionBackend {}
+
 /// The app's audio session for video. Sound plays even with the silent switch on, as a video someone chose to play
 /// should; muted, the session is ambient so other apps keep playing.
+///
+/// `.moviePlayback` is only valid with `.playback`; the ambient session uses the default mode. Going from sound to
+/// muted gives the session back first, so other apps' audio resumes at once rather than when the video ends. A call
+/// that fails leaves the recorded state alone, so the next play or mute change tries again.
 final class VideoAudioSession: VideoAudioSessionControlling {
   static let shared = VideoAudioSession()
 
-  private var activeAsMuted: Bool?
+  private static let logger = Logger(subsystem: "AtelierGallery", category: "VideoAudioSession")
+
+  private let backend: any AudioSessionBackend
+  /// Whether the session is active as muted (ambient) or with sound; `nil` while it isn't active.
+  private(set) var activeAsMuted: Bool?
+
+  init(backend: any AudioSessionBackend = AVAudioSession.sharedInstance()) {
+    self.backend = backend
+  }
 
   func activate(muted: Bool) {
     guard activeAsMuted != muted else { return }
-    let session = AVAudioSession.sharedInstance()
-    if muted {
-      try? session.setCategory(.ambient, mode: .moviePlayback)
-    } else {
-      try? session.setCategory(.playback, mode: .moviePlayback)
+    if muted, activeAsMuted == false {
+      deactivate()
+      guard activeAsMuted == nil else { return }
     }
-    try? session.setActive(true)
-    activeAsMuted = muted
+    do {
+      if muted {
+        try backend.setCategory(.ambient, mode: .default, options: [])
+      } else {
+        try backend.setCategory(.playback, mode: .moviePlayback, options: [])
+      }
+      try backend.setActive(true, options: [])
+      activeAsMuted = muted
+    } catch {
+      Self.logger.error("Couldn't take the audio session (muted: \(muted)): \(error.localizedDescription)")
+    }
   }
 
   func deactivate() {
     guard activeAsMuted != nil else { return }
-    activeAsMuted = nil
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    do {
+      try backend.setActive(false, options: .notifyOthersOnDeactivation)
+      activeAsMuted = nil
+    } catch {
+      Self.logger.error("Couldn't give the audio session back: \(error.localizedDescription)")
+    }
   }
 }

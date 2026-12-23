@@ -17,6 +17,93 @@ final class FakeAudioSession: VideoAudioSessionControlling {
   func deactivate() { calls.append(.deactivate) }
 }
 
+/// Stands in for `AVAudioSession`, refusing `.moviePlayback` outside `.playback` as the real one does.
+final class FakeAudioBackend: AudioSessionBackend {
+  enum Call: Equatable {
+    case category(AVAudioSession.Category, AVAudioSession.Mode)
+    case active(Bool, notifyingOthers: Bool)
+  }
+
+  private(set) var calls: [Call] = []
+  /// The next this many calls fail.
+  var failures = 0
+
+  func setCategory(
+    _ category: AVAudioSession.Category,
+    mode: AVAudioSession.Mode,
+    options: AVAudioSession.CategoryOptions
+  ) throws {
+    if mode == .moviePlayback, category != .playback {
+      throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudio_ParamError))
+    }
+    try failIfAsked()
+    calls.append(.category(category, mode))
+  }
+
+  func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {
+    try failIfAsked()
+    calls.append(.active(active, notifyingOthers: options.contains(.notifyOthersOnDeactivation)))
+  }
+
+  private func failIfAsked() throws {
+    guard failures > 0 else { return }
+    failures -= 1
+    throw NSError(domain: NSOSStatusErrorDomain, code: Int(AVAudioSession.ErrorCode.cannotStartPlaying.rawValue))
+  }
+}
+
+@Suite
+struct VideoAudioSessionTests {
+  @Test func mutedIsAmbientInTheDefaultMode() {
+    let backend = FakeAudioBackend()
+    let session = VideoAudioSession(backend: backend)
+    session.activate(muted: true)
+    #expect(backend.calls == [.category(.ambient, .default), .active(true, notifyingOthers: false)])
+    #expect(session.activeAsMuted == true)
+  }
+
+  @Test func soundIsMoviePlayback() {
+    let backend = FakeAudioBackend()
+    let session = VideoAudioSession(backend: backend)
+    session.activate(muted: false)
+    #expect(backend.calls == [.category(.playback, .moviePlayback), .active(true, notifyingOthers: false)])
+    session.deactivate()
+    #expect(backend.calls.last == .active(false, notifyingOthers: true))
+    #expect(session.activeAsMuted == nil)
+  }
+
+  @Test func mutingGivesTheSessionBackBeforeMixing() {
+    let backend = FakeAudioBackend()
+    let session = VideoAudioSession(backend: backend)
+    session.activate(muted: false)
+    session.activate(muted: true)
+    #expect(
+      backend.calls.suffix(3) == [
+        .active(false, notifyingOthers: true), .category(.ambient, .default), .active(true, notifyingOthers: false),
+      ]
+    )
+    session.activate(muted: false)
+    #expect(backend.calls.suffix(2) == [.category(.playback, .moviePlayback), .active(true, notifyingOthers: false)])
+  }
+
+  @Test func aFailedCallIsTriedAgain() {
+    let backend = FakeAudioBackend()
+    let session = VideoAudioSession(backend: backend)
+    backend.failures = 1
+    session.activate(muted: true)
+    #expect(session.activeAsMuted == nil)
+    session.activate(muted: true)
+    #expect(session.activeAsMuted == true)
+
+    backend.failures = 1
+    session.deactivate()
+    #expect(session.activeAsMuted == true, "Still holding the session")
+    session.deactivate()
+    #expect(session.activeAsMuted == nil)
+    #expect(backend.calls.last == .active(false, notifyingOthers: true))
+  }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct VideoPlaybackTests {
   private let missing = URL(fileURLWithPath: "/nonexistent.mp4")
@@ -97,9 +184,18 @@ struct VideoPlaybackTests {
     let playback = VideoPlayback(url: url, preference: preference, audioSession: session)
     let duration = try await AVURLAsset(url: url).load(.duration)
     await playback.player.seek(to: duration - CMTime(value: 1, timescale: 2))
+    let (statuses, continuation) = AsyncStream.makeStream(of: AVPlayer.TimeControlStatus.self)
+    let observation = playback.player.observe(\.timeControlStatus, options: [.new]) { player, _ in
+      continuation.yield(player.timeControlStatus)
+    }
+    defer { observation.invalidate() }
     playback.play()
-    while !playback.isPlaying { try await Task.sleep(for: .milliseconds(20)) }
-    while playback.isPlaying { try await Task.sleep(for: .milliseconds(20)) }
+    var hasPlayed = false
+    for await status in statuses {
+      if status == .playing { hasPlayed = true }
+      if hasPlayed, status == .paused { break }
+    }
+    while playback.isPlaying { await Task.yield() }
     #expect(session.calls.first == .activate(muted: true))
     #expect(session.calls.last == .deactivate)
     #expect(playback.player.currentItem != nil, "Pauses at the end rather than looping or letting go")
