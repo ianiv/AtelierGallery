@@ -107,6 +107,61 @@ struct VideoMetadataFilterTests {
     #expect(try await cache.strippedCopy(of: file, for: key) == copy)
   }
 
+  @Test(arguments: [("hlg", VideoFixture.Colour.hlg), ("pq", VideoFixture.Colour.perceptualQuantizer)])
+  func keepsHDRColour(name: String, colour: VideoFixture.Colour) async throws {
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let source = directory.appending(component: "\(name).mp4")
+    try await VideoFixture.write(to: source, colour: colour)
+    let stripped = directory.appending(component: "\(name)-stripped.mp4")
+    try await VideoMetadataFilter.strip(source, to: stripped)
+    let track = try #require(try await tracks(of: stripped).first)
+    #expect(track.codec == kCMVideoCodecType_HEVC)
+    #expect(track.transferFunction == colour.transfer)
+    #expect(track.colorPrimaries == colour.primaries)
+    #expect(track.matrix == colour.matrix)
+    let bitDepth: (URL) async throws -> Int? = { url in
+      let format = try await AVURLAsset(url: url).load(.tracks).first?.load(.formatDescriptions).first
+      return format.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: kCMFormatDescriptionExtension_BitsPerComponent) as? Int }
+    }
+    #expect(try await bitDepth(stripped) == bitDepth(source))
+  }
+
+  @Test func keepsAudioAndVideoAligned() async throws {
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let half = CMTime(value: 1, timescale: 2)
+    let layouts: [(video: CMTime, audio: CMTime)] = [
+      (.zero, half), (half, .zero), (CMTime(value: 2, timescale: 1), CMTime(value: 2, timescale: 1)),
+    ]
+    for (index, layout) in layouts.enumerated() {
+      let source = directory.appending(component: "aligned-\(index).mp4")
+      try await VideoFixture.write(to: source, colour: .hlg, videoStart: layout.video, audioStart: layout.audio)
+      let stripped = directory.appending(component: "aligned-\(index)-stripped.mp4")
+      try await VideoMetadataFilter.strip(source, to: stripped)
+      let before = try await VideoFixture.firstSampleTimes(of: source)
+      let after = try await VideoFixture.firstSampleTimes(of: stripped)
+      let offset: ([AVMediaType: CMTime]) throws -> Double = { times in
+        try #require(times[.audio]).seconds - #require(times[.video]).seconds
+      }
+      #expect(abs(try offset(after) - offset(before)) < 0.03, "Layout \(index): audio stays in step with video")
+      #expect(abs(try #require(after[.video]).seconds - #require(before[.video]).seconds) < 0.03, "Layout \(index)")
+      let sourceDuration = try await AVURLAsset(url: source).load(.duration).seconds
+      #expect(abs(try await AVURLAsset(url: stripped).load(.duration).seconds - sourceDuration) < 0.05, "Layout \(index)")
+    }
+  }
+
+  @Test func aFullDiskIsAStorageFailure() {
+    let full = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+    #expect(VideoMetadataFilter.isOutOfSpace(full))
+    #expect(VideoMetadataFilter.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)))
+    #expect(VideoMetadataFilter.isOutOfSpace(AVError(.diskFull)))
+    #expect(VideoMetadataFilter.isOutOfSpace(NSError(domain: "Wrapper", code: 1, userInfo: [NSUnderlyingErrorKey: full])))
+    #expect(!VideoMetadataFilter.isOutOfSpace(NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))))
+    #expect(!VideoMetadataFilter.isOutOfSpace(nil))
+    for code in [URLError.Code.cannotWriteToFile, .cannotCreateFile] {
+      #expect(GalleryError.mapTransport(URLError(code)) as? GalleryError == .storageFailure(URLError(code).localizedDescription))
+    }
+  }
+
   @Test func refusesAFileWithoutVideo() async throws {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let bogus = directory.appending(component: "bogus.mp4")

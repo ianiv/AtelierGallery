@@ -169,6 +169,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
     case .badServerResponse, .cannotParseResponse, .cannotDecodeContentData, .cannotDecodeRawData,
       .zeroByteResource, .httpTooManyRedirects, .redirectToNonExistentLocation:
       return GalleryError.invalidResponse(urlError.localizedDescription)
+    case .cannotCreateFile, .cannotWriteToFile, .cannotMoveFile:
+      return GalleryError.storageFailure(urlError.localizedDescription)
     default:
       return GalleryError.unreachable(urlError.code)
     }

@@ -7,8 +7,8 @@ import Foundation
 /// movie or track metadata: no settings comment, prompt, encoder or dates. Colour, HDR and audio settings live in each
 /// track's format description, which is copied with the samples, so the picture and sound are unchanged.
 ///
-/// `AVAssetExportSession`'s passthrough preset was not enough: with `metadata = []` and `.forSharing()` it still kept
-/// the MP4's encoding tool tag.
+/// Samples are re-muxed rather than exported because `AVAssetExportSession`'s passthrough preset keeps the MP4's
+/// encoding tool tag (©too) even with `metadata = []` and `.forSharing()`.
 nonisolated enum VideoMetadataFilter {
   /// Writes `source` without its metadata to `destination`, as an MP4 or, for a `.mov` source, a QuickTime movie.
   @concurrent static func strip(_ source: URL, to destination: URL) async throws {
@@ -34,6 +34,18 @@ nonisolated enum VideoMetadataFilter {
     }
     try await copier.run()
   }
+
+  /// Whether `error`, or one it wraps, means the disk is full.
+  static func isOutOfSpace(_ error: (any Error)?) -> Bool {
+    guard let error = error as NSError? else { return false }
+    switch (error.domain, error.code) {
+    case (NSPOSIXErrorDomain, Int(ENOSPC)), (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError),
+      (AVFoundationErrorDomain, AVError.Code.diskFull.rawValue):
+      return true
+    default:
+      return isOutOfSpace(error.userInfo[NSUnderlyingErrorKey] as? any Error)
+    }
+  }
 }
 
 /// One copy from a reader to a writer, one task per track.
@@ -41,6 +53,8 @@ private nonisolated final class Remux {
   private let reader: AVAssetReader
   private let writer: AVAssetWriter
   private let pumps: [Pump]
+  /// Where the earliest track starts, so a source whose samples don't begin at zero keeps its timing.
+  private let start: CMTime
 
   init(asset: AVAsset, tracks: [AVAssetTrack], destination: URL, fileType: AVFileType) async throws {
     reader = try AVAssetReader(asset: asset)
@@ -48,7 +62,9 @@ private nonisolated final class Remux {
     writer.metadata = []
     writer.shouldOptimizeForNetworkUse = true
     var pumps: [Pump] = []
+    var start = CMTime.positiveInfinity
     for track in tracks {
+      start = CMTimeMinimum(start, try await track.load(.timeRange).start)
       let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
       let format = try await track.load(.formatDescriptions).first
       let input = AVAssetWriterInput(mediaType: track.mediaType, outputSettings: nil, sourceFormatHint: format)
@@ -63,6 +79,7 @@ private nonisolated final class Remux {
       pumps.append(Pump(provider: reader.outputProvider(for: output), receiver: writer.inputReceiver(for: input)))
     }
     self.pumps = pumps
+    self.start = start.isNumeric ? start : .zero
   }
 
   func run() async throws {
@@ -72,7 +89,7 @@ private nonisolated final class Remux {
     } catch {
       throw GalleryError.storageFailure(error.localizedDescription)
     }
-    writer.startSession(atSourceTime: .zero)
+    writer.startSession(atSourceTime: start)
     do {
       try await withThrowingTaskGroup(of: Void.self) { group in
         for pump in pumps {
@@ -81,9 +98,13 @@ private nonisolated final class Remux {
         try await group.waitForAll()
       }
     } catch {
+      let writerError = writer.error
       reader.cancelReading()
       writer.cancelWriting()
       if error is CancellationError || Task.isCancelled { throw CancellationError() }
+      if VideoMetadataFilter.isOutOfSpace(error) || VideoMetadataFilter.isOutOfSpace(writerError) {
+        throw GalleryError.storageFailure((writerError ?? error).localizedDescription)
+      }
       throw GalleryError.invalidResponse("The video's metadata couldn't be removed. \(error.localizedDescription)")
     }
     await writer.finishWriting()
