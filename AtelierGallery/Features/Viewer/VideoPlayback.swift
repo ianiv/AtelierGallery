@@ -126,9 +126,10 @@ extension AVAudioSession: AudioSessionBackend {}
 /// The app's audio session for video. Sound plays even with the silent switch on, as a video someone chose to play
 /// should; muted, the session is ambient so other apps keep playing.
 ///
-/// `.moviePlayback` is only valid with `.playback`; the ambient session uses the default mode. Going from sound to
-/// muted gives the session back first, so other apps' audio resumes at once rather than when the video ends. A call
-/// that fails leaves the recorded state alone, so the next play or mute change tries again.
+/// `.moviePlayback` is only valid with `.playback`; the ambient session uses the default mode. A mute change while
+/// the session is active switches the category in place: deactivating under a running player stops it and fails with
+/// `isBusy`, so other apps get their audio back at the next pause or the end. A call that fails, `isBusy` included,
+/// leaves the recorded state alone, so the next play, pause or mute change tries again.
 final class VideoAudioSession: VideoAudioSessionControlling {
   static let shared = VideoAudioSession()
 
@@ -144,17 +145,13 @@ final class VideoAudioSession: VideoAudioSessionControlling {
 
   func activate(muted: Bool) {
     guard activeAsMuted != muted else { return }
-    if muted, activeAsMuted == false {
-      deactivate()
-      guard activeAsMuted == nil else { return }
-    }
     do {
       if muted {
         try backend.setCategory(.ambient, mode: .default, options: [])
       } else {
         try backend.setCategory(.playback, mode: .moviePlayback, options: [])
       }
-      try backend.setActive(true, options: [])
+      if activeAsMuted == nil { try backend.setActive(true, options: []) }
       activeAsMuted = muted
     } catch {
       Self.logger.error("Couldn't take the audio session (muted: \(muted)): \(error.localizedDescription)")

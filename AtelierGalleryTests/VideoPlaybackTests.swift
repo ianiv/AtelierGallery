@@ -12,12 +12,24 @@ final class FakeAudioSession: VideoAudioSessionControlling {
   }
 
   private(set) var calls: [Call] = []
+  let events: AsyncStream<Call>
+  private let continuation: AsyncStream<Call>.Continuation
 
-  func activate(muted: Bool) { calls.append(.activate(muted: muted)) }
-  func deactivate() { calls.append(.deactivate) }
+  init() {
+    (events, continuation) = AsyncStream.makeStream(of: Call.self)
+  }
+
+  func activate(muted: Bool) { record(.activate(muted: muted)) }
+  func deactivate() { record(.deactivate) }
+
+  private func record(_ call: Call) {
+    calls.append(call)
+    continuation.yield(call)
+  }
 }
 
-/// Stands in for `AVAudioSession`, refusing `.moviePlayback` outside `.playback` as the real one does.
+/// Stands in for `AVAudioSession`, refusing `.moviePlayback` outside `.playback` and deactivation under a running
+/// player as the real one does.
 final class FakeAudioBackend: AudioSessionBackend {
   enum Call: Equatable {
     case category(AVAudioSession.Category, AVAudioSession.Mode)
@@ -27,6 +39,8 @@ final class FakeAudioBackend: AudioSessionBackend {
   private(set) var calls: [Call] = []
   /// The next this many calls fail.
   var failures = 0
+  /// While set, deactivating fails with `isBusy`, as it does on a device while an `AVPlayer` plays.
+  var playerIsPlaying = false
 
   func setCategory(
     _ category: AVAudioSession.Category,
@@ -41,6 +55,9 @@ final class FakeAudioBackend: AudioSessionBackend {
   }
 
   func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {
+    if !active, playerIsPlaying {
+      throw NSError(domain: NSOSStatusErrorDomain, code: AVAudioSession.ErrorCode.isBusy.rawValue)
+    }
     try failIfAsked()
     calls.append(.active(active, notifyingOthers: options.contains(.notifyOthersOnDeactivation)))
   }
@@ -72,18 +89,31 @@ struct VideoAudioSessionTests {
     #expect(session.activeAsMuted == nil)
   }
 
-  @Test func mutingGivesTheSessionBackBeforeMixing() {
+  @Test func aMuteChangeMidPlaySwitchesTheCategoryInPlace() {
     let backend = FakeAudioBackend()
     let session = VideoAudioSession(backend: backend)
     session.activate(muted: false)
+    backend.playerIsPlaying = true
+    let before = backend.calls.count
     session.activate(muted: true)
-    #expect(
-      backend.calls.suffix(3) == [
-        .active(false, notifyingOthers: true), .category(.ambient, .default), .active(true, notifyingOthers: false),
-      ]
-    )
+    #expect(Array(backend.calls.dropFirst(before)) == [.category(.ambient, .default)], "Never deactivates mid-play")
+    #expect(session.activeAsMuted == true)
     session.activate(muted: false)
-    #expect(backend.calls.suffix(2) == [.category(.playback, .moviePlayback), .active(true, notifyingOthers: false)])
+    #expect(backend.calls.last == .category(.playback, .moviePlayback))
+    #expect(session.activeAsMuted == false)
+  }
+
+  @Test func aBusySessionStaysActiveUntilThePause() {
+    let backend = FakeAudioBackend()
+    let session = VideoAudioSession(backend: backend)
+    session.activate(muted: true)
+    backend.playerIsPlaying = true
+    session.deactivate()
+    #expect(session.activeAsMuted == true, "isBusy means the session is still active")
+    backend.playerIsPlaying = false
+    session.deactivate()
+    #expect(session.activeAsMuted == nil)
+    #expect(backend.calls.last == .active(false, notifyingOthers: true))
   }
 
   @Test func aFailedCallIsTriedAgain() {
@@ -184,20 +214,11 @@ struct VideoPlaybackTests {
     let playback = VideoPlayback(url: url, preference: preference, audioSession: session)
     let duration = try await AVURLAsset(url: url).load(.duration)
     await playback.player.seek(to: duration - CMTime(value: 1, timescale: 2))
-    let (statuses, continuation) = AsyncStream.makeStream(of: AVPlayer.TimeControlStatus.self)
-    let observation = playback.player.observe(\.timeControlStatus, options: [.new]) { player, _ in
-      continuation.yield(player.timeControlStatus)
-    }
-    defer { observation.invalidate() }
     playback.play()
-    var hasPlayed = false
-    for await status in statuses {
-      if status == .playing { hasPlayed = true }
-      if hasPlayed, status == .paused { break }
-    }
-    while playback.isPlaying { await Task.yield() }
+    for await call in session.events where call == .deactivate { break }
     #expect(session.calls.first == .activate(muted: true))
     #expect(session.calls.last == .deactivate)
+    #expect(!playback.isPlaying)
     #expect(playback.player.currentItem != nil, "Pauses at the end rather than looping or letting go")
     playback.stop()
   }
