@@ -5,8 +5,9 @@ import UIKit
 /// One video in the viewer: its large thumbnail as a poster with a Play button. Nothing is fetched until Play; then
 /// the Mac prepares the file, it downloads, and it plays with the system's controls.
 ///
-/// Only the current page plays. Leaving the page, the viewer closing or the app going to the background stops the
-/// player and lets go of it, so there is never more than one.
+/// Only the current page plays. Leaving the page or the viewer closing stops the player and lets go of it, so there is
+/// never more than one. Going to the background lets go of the player too, but a fetch under way carries on as a
+/// background task, so the video is ready to play on return.
 struct VideoPage: View {
   let image: GalleryImage
   let project: ProjectID
@@ -57,6 +58,8 @@ struct VideoPage: View {
     ZStack {
       if let playback {
         VideoPlayer(player: playback.player)
+          .focusable(false)
+          .simultaneousGesture(TapGesture().onEnded(onSingleTap))
           .padding(.top, safeArea.top)
           .padding(.bottom, safeArea.bottom + bottomInset)
           .accessibilityIdentifier("video.player")
@@ -80,7 +83,7 @@ struct VideoPage: View {
       if !current { stop() }
     }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .background { stop() }
+      if phase == .background { releasePlayer() }
     }
     .onDisappear { stop() }
     .accessibilityElement(children: .contain)
@@ -128,7 +131,8 @@ struct VideoPage: View {
     }
   }
 
-  /// Space plays and pauses, as it does in other players.
+  /// Space plays and pauses, as it does in other players. The player itself can't take focus, so its own Space
+  /// handling never toggles a second time.
   private var shortcut: some View {
     Button(playback?.isPlaying == true ? "Pause" : "Play") {
       if let playback {
@@ -179,7 +183,8 @@ struct VideoPage: View {
 
   private func start(_ file: OriginalFile) {
     playback?.stop()
-    let playback = VideoPlayback(url: file.url)
+    let key = OriginalKey(project: project, image: image.id)
+    let playback = VideoPlayback(url: file.url, lease: context.videos.leases.hold(key))
     self.playback = playback
     playback.play()
     #if DEBUG
@@ -190,6 +195,10 @@ struct VideoPage: View {
   private func stop() {
     request = nil
     download.dismissError()
+    releasePlayer()
+  }
+
+  private func releasePlayer() {
     playback?.stop()
     playback = nil
   }
@@ -256,7 +265,7 @@ private struct VideoFailure: View {
     VStack(spacing: 12) {
       Label(error.title, systemImage: error.symbolName)
         .font(.headline)
-      Text(error.recovery)
+      Text("\(error.explanation) \(error.recovery)")
         .font(.subheadline)
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
@@ -277,8 +286,8 @@ private struct VideoFailure: View {
 enum VideoStatusText {
   static func message(for download: VideoDownload, at date: Date) -> String {
     switch download.state {
-    case .waitingToRetry(let attempt, _):
-      "Mac is busy. \(OriginalDownloadStatus.retryMessage(attempt: attempt, retryDate: download.retryDate, at: date))"
+    case .waitingToRetry:
+      busy(retryDate: download.retryDate, at: date)
     case .downloading:
       downloading(download.fraction)
     case .preparing(let progress):
@@ -286,6 +295,10 @@ enum VideoStatusText {
     case .idle, .ready, .failed:
       preparing(nil)
     }
+  }
+
+  static func busy(retryDate: Date?, at date: Date) -> String {
+    "Mac is busy. \(OriginalDownloadStatus.countdown(to: retryDate, at: date))"
   }
 
   static func preparing(_ progress: Double?) -> String {

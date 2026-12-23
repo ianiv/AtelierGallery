@@ -12,6 +12,8 @@ struct ViewerView: View {
   @State private var shareBox = LazyBox<ShareModel>()
   @State private var safeArea = EdgeInsets()
   @State private var controlsHeight: CGFloat = 0
+  /// The project's videos already on this device, listed off the main thread while the Mac hasn't answered.
+  @State private var offlineVideos: Set<ImageID> = []
   /// Set by Try Again after an original failed; the view fetches it for as long as the viewer is open.
   @State private var originalRequest: OriginalKey?
 
@@ -31,6 +33,10 @@ struct ViewerView: View {
       .navigationTitle(model.positionText)
       .navigationSubtitle(model.current.map { $0.createdAt.formatted(date: .abbreviated, time: .shortened) } ?? "")
       .navigationBarTitleDisplayMode(.inline)
+      .task(id: app.serverInfo == nil) {
+        guard app.serverInfo == nil else { return }
+        offlineVideos = await context.videos.cache.cachedImages(in: model.grid.project)
+      }
       .toolbarVisibility(model.isChromeHidden ? .hidden : .visible, for: .navigationBar)
       .persistentSystemOverlays(model.isChromeHidden ? .hidden : .automatic)
       .overlay(alignment: .top) {
@@ -196,7 +202,7 @@ struct ViewerView: View {
   private func playsVideo(_ image: GalleryImage) -> Bool {
     guard image.isVideo else { return false }
     if let info = app.serverInfo { return info.supportsVideo }
-    return context.videos.cache.hasFile(for: OriginalKey(project: model.grid.project, image: image.id))
+    return offlineVideos.contains(image.id)
   }
 
   static let controlGap: CGFloat = 12

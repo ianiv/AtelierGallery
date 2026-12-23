@@ -18,8 +18,21 @@ struct VideoMutePreference {
   }
 }
 
+/// What `VideoPlayback` needs from the audio session, so tests can watch it.
+protocol VideoAudioSessionControlling: AnyObject {
+  /// Takes the session for playback: sound that ignores the silent switch, or, while muted, a session that mixes with
+  /// other apps' audio so a silent video doesn't stop their music.
+  func activate(muted: Bool)
+  /// Gives the session back so other apps' audio resumes.
+  func deactivate()
+}
+
 /// The one player the viewer has, for the current page's video. It starts with the stored mute setting, stores any
 /// change made with the player's own controls, and pauses at the end rather than looping.
+///
+/// The audio session follows the player rather than this class's own calls, because the system controls play and
+/// pause the `AVPlayer` directly: it is taken while the player plays and given back whenever it pauses or reaches the
+/// end.
 @Observable
 final class VideoPlayback {
   let player: AVPlayer
@@ -28,9 +41,15 @@ final class VideoPlayback {
 
   @ObservationIgnored private let preference: VideoMutePreference
   @ObservationIgnored private var observations: [NSKeyValueObservation] = []
-  @ObservationIgnored private let audioSession: VideoAudioSession
+  @ObservationIgnored private let audioSession: any VideoAudioSessionControlling
+  @ObservationIgnored private let lease: VideoLease?
 
-  init(url: URL, preference: VideoMutePreference = VideoMutePreference(), audioSession: VideoAudioSession = .shared) {
+  init(
+    url: URL,
+    preference: VideoMutePreference = VideoMutePreference(),
+    audioSession: any VideoAudioSessionControlling = VideoAudioSession.shared,
+    lease: VideoLease? = nil
+  ) {
     let player = AVPlayer(url: url)
     let isMuted = preference.isMuted
     player.isMuted = isMuted
@@ -39,6 +58,7 @@ final class VideoPlayback {
     self.isMuted = isMuted
     self.preference = preference
     self.audioSession = audioSession
+    self.lease = lease
     observations = [
       player.observe(\.isMuted, options: [.new]) { [weak self] player, _ in
         let muted = player.isMuted
@@ -46,14 +66,14 @@ final class VideoPlayback {
       },
       player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
         let playing = player.timeControlStatus != .paused
-        Task { @MainActor in self?.isPlaying = playing }
+        Task { @MainActor in self?.playingChanged(playing) }
       },
     ]
   }
 
-  /// Takes over the audio session and starts playing.
+  /// Takes the audio session and starts playing.
   func play() {
-    audioSession.activate()
+    audioSession.activate(muted: isMuted)
     player.play()
   }
 
@@ -67,34 +87,51 @@ final class VideoPlayback {
     for observation in observations { observation.invalidate() }
     observations = []
     player.replaceCurrentItem(with: nil)
-    isPlaying = false
+    if isPlaying { isPlaying = false }
     audioSession.deactivate()
+    lease?.end()
   }
 
-  private func muteChanged(_ muted: Bool) {
+  func muteChanged(_ muted: Bool) {
     guard muted != isMuted else { return }
     isMuted = muted
     preference.isMuted = muted
+    if isPlaying { audioSession.activate(muted: muted) }
+  }
+
+  func playingChanged(_ playing: Bool) {
+    guard playing != isPlaying, !observations.isEmpty else { return }
+    isPlaying = playing
+    if playing {
+      audioSession.activate(muted: isMuted)
+    } else {
+      audioSession.deactivate()
+    }
   }
 }
 
-/// Plays sound even with the silent switch on, as a video someone chose to play should, unless it is muted.
-final class VideoAudioSession {
+/// The app's audio session for video. Sound plays even with the silent switch on, as a video someone chose to play
+/// should; muted, the session is ambient so other apps keep playing.
+final class VideoAudioSession: VideoAudioSessionControlling {
   static let shared = VideoAudioSession()
 
-  private var isActive = false
+  private var activeAsMuted: Bool?
 
-  func activate() {
+  func activate(muted: Bool) {
+    guard activeAsMuted != muted else { return }
     let session = AVAudioSession.sharedInstance()
-    try? session.setCategory(.playback, mode: .moviePlayback)
+    if muted {
+      try? session.setCategory(.ambient, mode: .moviePlayback)
+    } else {
+      try? session.setCategory(.playback, mode: .moviePlayback)
+    }
     try? session.setActive(true)
-    isActive = true
+    activeAsMuted = muted
   }
 
-  /// Lets other apps' audio resume.
   func deactivate() {
-    guard isActive else { return }
-    isActive = false
+    guard activeAsMuted != nil else { return }
+    activeAsMuted = nil
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
 }
