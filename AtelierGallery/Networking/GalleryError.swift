@@ -17,11 +17,13 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
   case storageFailure(String)
   /// The Mac was still preparing a video when the app stopped waiting.
   case preparationTimedOut
+  /// The connection dropped after a file had started to arrive.
+  case downloadInterrupted
 
   /// Failures that mean the Mac can't be reached right now, as opposed to the Mac refusing the request.
   var isConnectivityProblem: Bool {
     switch self {
-    case .notOnTailnet, .unreachable, .tlsFailure: true
+    case .notOnTailnet, .unreachable, .tlsFailure, .downloadInterrupted: true
     default: false
     }
   }
@@ -50,6 +52,7 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
     case .invalidResponse: "Unexpected Response"
     case .storageFailure: "Couldn't Save File"
     case .preparationTimedOut: "Video Took Too Long"
+    case .downloadInterrupted: "Download Interrupted"
     }
   }
 
@@ -91,6 +94,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
       "The file couldn't be saved on this device. \(detail)"
     case .preparationTimedOut:
       "Atelier was still preparing the video when this app stopped waiting."
+    case .downloadInterrupted:
+      "The connection to your Mac was lost while the file was downloading."
     }
   }
 
@@ -125,6 +130,8 @@ nonisolated enum GalleryError: Error, Hashable, Sendable {
       "Free some space on this device, then try again."
     case .preparationTimedOut:
       "Try again in a few minutes. The Mac keeps working on the video."
+    case .downloadInterrupted:
+      "Check that this device is connected, then try again."
     }
   }
 

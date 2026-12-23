@@ -208,7 +208,6 @@ extension VideoStore.Fetcher {
         busyAttempts += 1
         await downloads.waitToRetry(key, flight: flight, attempt: busyAttempts, delay: delay)
         try await timing.sleep(delay)
-        await downloads.preparing(key, flight: flight, progress: nil)
       }
     }
   }

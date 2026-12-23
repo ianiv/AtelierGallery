@@ -82,13 +82,15 @@ final class VideoDownloads {
     download.state = .preparing(progress: progress)
   }
 
-  /// The first progress report of a file arriving moves a preparing download on to downloading.
+  /// The first progress report of a file arriving moves a preparing download, or one waiting out a busy Mac, on to
+  /// downloading.
   func progress(_ key: OriginalKey, flight: UUID, fraction: Double) {
     let download = download(for: key)
     guard download.flight == flight else { return }
     switch download.state {
-    case .preparing:
+    case .preparing, .waitingToRetry:
       download.fraction = 0
+      download.retryDate = nil
       download.state = .downloading
     case .downloading:
       break

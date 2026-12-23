@@ -10,6 +10,8 @@ nonisolated struct StubResponse: Sendable {
   /// When set, the body is sent in pieces of this many bytes, awaiting `betweenChunks` after each piece but the last.
   var chunkSize: Int?
   var betweenChunks: (@Sendable () async -> Void)?
+  /// When set, only this many bytes of the body are sent before the connection drops, as a server going away would.
+  var cutOffAfter: Int?
 
   static func json(_ text: String, status: Int = 200, headers: [String: String] = [:]) -> StubResponse {
     var headers = headers
@@ -109,7 +111,7 @@ nonisolated final class StubURLProtocol: URLProtocol {
       client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
     }
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    var remaining = stub.body[...]
+    var remaining = stub.cutOffAfter.map { stub.body.prefix($0) } ?? stub.body[...]
     while !remaining.isEmpty {
       let chunk = remaining.prefix(stub.chunkSize ?? remaining.count)
       remaining = remaining.dropFirst(chunk.count)
@@ -118,6 +120,10 @@ nonisolated final class StubURLProtocol: URLProtocol {
         await betweenChunks()
         guard !Task.isCancelled else { return }
       }
+    }
+    if stub.cutOffAfter != nil {
+      client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+      return
     }
     client?.urlProtocolDidFinishLoading(self)
   }

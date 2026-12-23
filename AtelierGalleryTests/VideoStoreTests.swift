@@ -149,7 +149,7 @@ struct VideoStoreTests {
     let busy = FakeVideos.Outcome.failure(.busy(retryAfter: .seconds(30)))
     let server = FakeVideos(outcomes: Array(repeating: busy, count: 5) + [.preparing(nil, nil)])
     _ = try await makeStore(server, delays: delays).file(for: image, in: project)
-    #expect(delays.values == Array(repeating: .seconds(5), count: 5) + [.seconds(1)], "Never gives up after a few tries")
+    #expect(delays.values == Array(repeating: .seconds(5), count: 5) + [.seconds(1)], "Keeps polling while the Mac is busy")
     #expect(server.stats.started == 7)
   }
 
@@ -170,6 +170,44 @@ struct VideoStoreTests {
     }
     _ = try await task.value
     #expect(attempts == [1, 2, 1])
+  }
+
+  @Test func staysBusyUntilTheMacAnswers() async throws {
+    let clock = ManualClock()
+    let calls = Mutex(0)
+    let gate = Gate()
+    let store = VideoStore(cache: VideoCache(directory: directory), timing: VideoStore.Timing(clock: clock)) { _, _, _ in
+      let call = calls.withLock { calls in
+        calls += 1
+        return calls
+      }
+      if call == 1 { throw GalleryError.busy(retryAfter: .seconds(2)) }
+      await gate.wait()
+      return .preparing(progress: 0.4, retryAfter: nil)
+    }
+    let task = Task { try await store.file(for: image, in: project) }
+    await clock.waitForSleepers()
+    #expect(download(in: store).state == .waitingToRetry(attempt: 1, delay: .seconds(2)))
+    clock.advance(by: .seconds(2))
+    while calls.withLock({ $0 }) < 2 { await Task.yield() }
+    #expect(download(in: store).state == .waitingToRetry(attempt: 1, delay: .seconds(2)), "No preparing flash")
+    gate.open()
+    await waitFor(.preparing(progress: 0.4), in: store)
+    task.cancel()
+    _ = await task.result
+  }
+
+  @Test func aFileArrivingAfterABusyMacShowsItsDownload() async {
+    let downloads = VideoDownloads()
+    let key = OriginalKey(project: project, image: image)
+    let flight = UUID()
+    downloads.begin(key, flight: flight)
+    downloads.waitToRetry(key, flight: flight, attempt: 1, delay: .seconds(1))
+    downloads.progress(key, flight: flight, fraction: 0.25)
+    let download = downloads.download(for: key)
+    #expect(download.state == .downloading)
+    #expect(download.fraction == 0.25)
+    #expect(download.retryDate == nil)
   }
 
   @Test func aMacBusyForTenMinutesGivesUp() async throws {

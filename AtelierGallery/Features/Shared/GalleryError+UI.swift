@@ -4,7 +4,7 @@ extension GalleryError {
   var symbolName: String {
     switch self {
     case .notOnTailnet: "network.slash"
-    case .unreachable: "wifi.exclamationmark"
+    case .unreachable, .downloadInterrupted: "wifi.exclamationmark"
     case .tlsFailure: "lock.trianglebadge.exclamationmark"
     case .unauthorized: "lock.slash"
     case .forbidden: "hand.raised"

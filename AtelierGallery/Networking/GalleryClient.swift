@@ -147,7 +147,11 @@ nonisolated final class GalleryClient: Sendable {
     do {
       (temporaryURL, response) = try await session.download(for: request, delegate: delegate)
     } catch {
-      throw GalleryError.mapTransport(error)
+      let mapped = GalleryError.mapTransport(error)
+      if delegate.fileStarted, let failure = mapped as? GalleryError, failure.isConnectivityProblem {
+        throw GalleryError.downloadInterrupted
+      }
+      throw mapped
     }
     defer { try? FileManager.default.removeItem(at: temporaryURL) }
     guard let http = response as? HTTPURLResponse else { throw GalleryError.invalidResponse("Not an HTTP response.") }
@@ -275,13 +279,20 @@ private nonisolated final class RedirectRefusal: NSObject, URLSessionTaskDelegat
 private nonisolated final class DownloadDelegate: NSObject, URLSessionTaskDelegate, Sendable {
   private let progress: (@Sendable (Double) -> Void)?
   private let observation = Mutex<NSKeyValueObservation?>(nil)
+  private let task = Mutex<URLSessionTask?>(nil)
 
   init(progress: (@Sendable (Double) -> Void)?) {
     self.progress = progress
   }
 
+  /// Whether a 200 had begun, so a failure since then cut a file off part-way.
+  var fileStarted: Bool {
+    task.withLock { ($0?.response as? HTTPURLResponse)?.statusCode == 200 }
+  }
+
   /// Only a 200's body is the file; an error or a video's "preparing" answer is not progress.
   func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+    self.task.withLock { $0 = task }
     guard let progress else { return }
     let observer = task.progress.observe(\.fractionCompleted, options: [.new]) { [weak task] taskProgress, _ in
       guard (task?.response as? HTTPURLResponse)?.statusCode == 200 else { return }
@@ -305,5 +316,6 @@ private nonisolated final class DownloadDelegate: NSObject, URLSessionTaskDelega
       $0?.invalidate()
       $0 = nil
     }
+    task.withLock { $0 = nil }
   }
 }

@@ -113,6 +113,21 @@ struct VideoClientTests {
     #expect(server.requests.count == 1)
   }
 
+  @Test func aConnectionLostPartWayIsAnInterruptedDownload() async {
+    let server = StubServer { _ in
+      var response = StubResponse(status: 200, headers: ["Content-Type": "video/mp4"], body: Self.movie)
+      response.cutOffAfter = 20
+      return response
+    }
+    await expectError(.downloadInterrupted, from: server)
+    #expect(GalleryError.downloadInterrupted.isConnectivityProblem)
+  }
+
+  @Test func aConnectionLostBeforeTheFileIsStillUnreachable() async {
+    let server = StubServer { _ in throw URLError(.networkConnectionLost) }
+    await expectError(.unreachable(.networkConnectionLost), from: server)
+  }
+
   @Test func reportsDownloadProgress() async throws {
     let reported = LockedValues()
     let server = StubServer { _ in
