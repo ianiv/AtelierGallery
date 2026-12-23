@@ -144,12 +144,50 @@ struct VideoStoreTests {
     #expect(store.cache.file(for: OriginalKey(project: project, image: image)) == nil)
   }
 
-  @Test func busyRetriesThenPolls() async throws {
+  @Test func aBusyMacIsPolledLikeAPreparingOne() async throws {
     let delays = DelayLog()
-    let server = FakeVideos(outcomes: [.failure(.busy(retryAfter: .seconds(30))), .preparing(nil, nil)])
+    let busy = FakeVideos.Outcome.failure(.busy(retryAfter: .seconds(30)))
+    let server = FakeVideos(outcomes: Array(repeating: busy, count: 5) + [.preparing(nil, nil)])
     _ = try await makeStore(server, delays: delays).file(for: image, in: project)
-    #expect(delays.values == [VideoStore.maxRetryDelay, .seconds(1)])
-    #expect(server.stats.started == 3)
+    #expect(delays.values == Array(repeating: .seconds(5), count: 5) + [.seconds(1)], "Never gives up after a few tries")
+    #expect(server.stats.started == 7)
+  }
+
+  @Test func busyCountsRestartAfterTheMacAnswers() async throws {
+    let clock = ManualClock()
+    let busy = FakeVideos.Outcome.failure(.busy(retryAfter: .seconds(1)))
+    let server = FakeVideos(outcomes: [busy, busy, .preparing(0.2, nil), busy])
+    let store = makeStore(server, clock: clock)
+    let task = Task { try await store.file(for: image, in: project) }
+    var attempts: [Int] = []
+    for _ in 0..<4 {
+      await clock.waitForSleepers()
+      if case .waitingToRetry(let attempt, let delay) = download(in: store).state {
+        attempts.append(attempt)
+        #expect(delay == .seconds(1))
+      }
+      clock.advance(by: .seconds(1))
+    }
+    _ = try await task.value
+    #expect(attempts == [1, 2, 1])
+  }
+
+  @Test func aMacBusyForTenMinutesGivesUp() async throws {
+    let clock = ManualClock()
+    let busy = FakeVideos.Outcome.failure(.busy(retryAfter: .seconds(5)))
+    let server = FakeVideos(outcomes: Array(repeating: busy, count: 200))
+    let store = makeStore(server, clock: clock)
+    let task = Task { try await store.file(for: image, in: project) }
+    var polls = 0
+    while true {
+      await waitForSleeperOrEnd(clock, task: task)
+      guard clock.sleeperCount > 0 else { break }
+      if case .waitingToRetry = download(in: store).state {} else { Issue.record("Should show the Mac as busy") }
+      clock.advance(by: .seconds(5))
+      polls += 1
+    }
+    await #expect(throws: GalleryError.busy(retryAfter: .seconds(5))) { try await task.value }
+    #expect(polls == 120)
   }
 
   @Test func concurrentRequestsShareOneDownload() async throws {
@@ -180,6 +218,51 @@ struct VideoStoreTests {
     await #expect(throws: GalleryError.invalidResponse("The Mac didn't send a video file.")) {
       _ = try await makeStore(server).file(for: image, in: project)
     }
+  }
+
+  @Test func trimLeavesVideosInUseAndDownloading() async throws {
+    let store = makeStore(FakeVideos())
+    let held = OriginalKey(project: project, image: image)
+    let heldFile = try await store.file(for: image, in: project)
+    let oldest = ImageID("1")
+    let oldestFile = try await store.file(for: oldest, in: project)
+    try FileManager.default.setAttributes(
+      [.modificationDate: Date.distantPast], ofItemAtPath: heldFile.url.path(percentEncoded: false))
+    let lease = store.leases.hold(held)
+    #expect(store.leases.heldKeys == [held])
+
+    await store.trimCache(toBytes: 0)
+    #expect(FileManager.default.fileExists(atPath: heldFile.url.path(percentEncoded: false)), "Playing or shared")
+    #expect(!FileManager.default.fileExists(atPath: oldestFile.url.path(percentEncoded: false)))
+
+    lease.end()
+    lease.end()
+    #expect(store.leases.heldKeys.isEmpty)
+    await store.trimCache(toBytes: 0)
+    #expect(!FileManager.default.fileExists(atPath: heldFile.url.path(percentEncoded: false)))
+  }
+
+  @Test func trimLeavesAVideoStillDownloading() async throws {
+    let server = FakeVideos(open: false)
+    let store = makeStore(server)
+    let task = Task { try await store.file(for: image, in: project) }
+    while await store.waiterCount(for: image, in: project) != 1 { await Task.yield() }
+    let key = OriginalKey(project: project, image: image)
+    try FileManager.default.createDirectory(
+      at: store.cache.storage.folder(for: key), withIntermediateDirectories: true)
+    try FakeVideos.body.write(to: store.cache.storage.folder(for: key).appending(component: "old.mp4"))
+    await store.trimCache(toBytes: 0)
+    #expect(store.cache.hasFile(for: key), "A download in flight replaces the folder itself")
+    server.open()
+    _ = try await task.value
+  }
+
+  @Test func listsTheProjectsVideosOnThisDevice() async throws {
+    let store = makeStore(FakeVideos())
+    _ = try await store.file(for: image, in: project)
+    _ = try await store.file(for: ImageID("a b"), in: project)
+    #expect(await store.cache.cachedImages(in: project) == [image, ImageID("a b")])
+    #expect(await store.cache.cachedImages(in: ProjectID("other")).isEmpty)
   }
 
   @Test func trimKeepsTheVideoBudgetApartFromOriginals() async throws {

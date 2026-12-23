@@ -1,20 +1,20 @@
 import Foundation
+import Synchronization
 
 /// Video files for one server: disk first, then the Mac.
 ///
-/// The Mac encodes a video on the first request for it and answers 202 until the file is ready, so the store asks
-/// again after each Retry-After, clamped to `pollInterval`, for up to `maxPreparingWait` in all. When the Mac is busy
-/// it retries up to `maxRetries` times, like `OriginalStore`. Concurrent requests for the same video share one
-/// download, which is cancelled only when its last waiter is cancelled; a cancelled waiter returns at once.
+/// The Mac encodes a video on the first request for it and answers 202 until the file is ready, or 503 while it is too
+/// busy to start, so the store asks again after each Retry-After, clamped to `pollInterval`, for up to
+/// `maxPreparingWait` in all. Concurrent requests for the same video share one download, which is cancelled only when
+/// its last waiter is cancelled; a cancelled waiter returns at once.
+///
+/// Trimming never removes a video that is downloading or held by a `VideoLease`, such as one playing or being shared.
 actor VideoStore {
   typealias Fetch =
     @Sendable (OriginalKey, URL, @escaping @Sendable (Double) -> Void) async throws -> VideoResponse
 
   static let pollInterval: ClosedRange<Duration> = .seconds(1)...(.seconds(5))
   static let maxPreparingWait: Duration = .seconds(600)
-  static let maxRetries = OriginalStore.maxRetries
-  static let maxRetryDelay = OriginalStore.maxRetryDelay
-  static let defaultRetryDelay = OriginalStore.defaultRetryDelay
 
   /// A clock's sleep and its idea of elapsed time, so tests can drive polling with a manual clock.
   nonisolated struct Timing: Sendable {
@@ -50,6 +50,7 @@ actor VideoStore {
 
   nonisolated let cache: VideoCache
   nonisolated let downloads: VideoDownloads
+  nonisolated let leases = VideoLeases()
   private let fetcher: Fetcher
 
   private typealias Waiter = CheckedContinuation<OriginalFile, any Error>
@@ -103,7 +104,7 @@ actor VideoStore {
   }
 
   func trimCache(toBytes limit: Int = VideoCache.defaultLimit) async {
-    await cache.trim(toBytes: limit)
+    await cache.trim(toBytes: limit, keeping: Set(flights.keys).union(leases.heldKeys))
   }
 
   /// How many callers share the download in flight for the video; 0 when there is none.
@@ -174,7 +175,7 @@ actor VideoStore {
 extension VideoStore.Fetcher {
   @concurrent func fetch(_ key: OriginalKey, flight: UUID) async throws -> OriginalFile {
     let elapsed = timing.stopwatch()
-    var retries = 0
+    var busyAttempts = 0
     await downloads.begin(key, flight: flight)
     while true {
       try Task.checkCancellation()
@@ -195,23 +196,70 @@ extension VideoStore.Fetcher {
           }
           return file
         case .preparing(let progress, let retryAfter):
+          busyAttempts = 0
           let delay = Self.pollDelay(retryAfter)
           guard elapsed() + delay <= VideoStore.maxPreparingWait else { throw GalleryError.preparationTimedOut }
           await downloads.preparing(key, flight: flight, progress: progress)
           try await timing.sleep(delay)
         }
-      } catch GalleryError.busy(let retryAfter) where retries < VideoStore.maxRetries {
-        retries += 1
-        let delay = min(retryAfter ?? VideoStore.defaultRetryDelay, VideoStore.maxRetryDelay)
-        await downloads.waitToRetry(key, flight: flight, attempt: retries, delay: delay)
+      } catch GalleryError.busy(let retryAfter) {
+        let delay = Self.pollDelay(retryAfter)
+        guard elapsed() + delay <= VideoStore.maxPreparingWait else { throw GalleryError.busy(retryAfter: retryAfter) }
+        busyAttempts += 1
+        await downloads.waitToRetry(key, flight: flight, attempt: busyAttempts, delay: delay)
         try await timing.sleep(delay)
         await downloads.preparing(key, flight: flight, progress: nil)
       }
     }
   }
 
-  /// The server's Retry-After for a 202, or one second without one, kept to `VideoStore.pollInterval`.
+  /// The server's Retry-After for a 202 or 503, or one second without one, kept to `VideoStore.pollInterval`.
   nonisolated static func pollDelay(_ retryAfter: Duration?) -> Duration {
     min(max(retryAfter ?? VideoStore.pollInterval.lowerBound, VideoStore.pollInterval.lowerBound), VideoStore.pollInterval.upperBound)
   }
+}
+
+/// The videos in use, such as the one playing and the one being shared, which trimming must leave alone.
+nonisolated final class VideoLeases: Sendable {
+  private let counts = Mutex<[OriginalKey: Int]>([:])
+
+  /// Keeps `key`'s file until the lease ends.
+  func hold(_ key: OriginalKey) -> VideoLease {
+    counts.withLock { $0[key, default: 0] += 1 }
+    return VideoLease(key: key, leases: self)
+  }
+
+  var heldKeys: Set<OriginalKey> {
+    counts.withLock { Set($0.keys) }
+  }
+
+  fileprivate func release(_ key: OriginalKey) {
+    counts.withLock { counts in
+      let remaining = (counts[key] ?? 1) - 1
+      counts[key] = remaining > 0 ? remaining : nil
+    }
+  }
+}
+
+/// One hold on a video's file. Ending it more than once, or letting it go, releases it once.
+nonisolated final class VideoLease: Sendable {
+  let key: OriginalKey
+  private let leases: VideoLeases
+  private let isHeld = Mutex(true)
+
+  fileprivate init(key: OriginalKey, leases: VideoLeases) {
+    self.key = key
+    self.leases = leases
+  }
+
+  func end() {
+    guard
+      isHeld.withLock({ held in
+        defer { held = false }; return held
+      })
+    else { return }
+    leases.release(key)
+  }
+
+  deinit { end() }
 }

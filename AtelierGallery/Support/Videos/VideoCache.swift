@@ -2,7 +2,7 @@ import Foundation
 
 /// Video files for one server, at `<directory>/<project>/<image>/<server's filename>`, kept apart from the originals
 /// with their own budget. A copy without metadata goes in `stripped/` beside the file once one has been shared that
-/// way. Reads refresh the file's date, so trimming is LRU.
+/// way. Reads refresh the file's date, so trimming is LRU among the videos not in use.
 ///
 /// A video's ETag is immutable, so a file that is here is current and never needs asking about again.
 nonisolated struct VideoCache: Sendable {
@@ -22,6 +22,11 @@ nonisolated struct VideoCache: Sendable {
 
   func hasFile(for key: OriginalKey) -> Bool {
     storage.hasFile(for: key)
+  }
+
+  /// The images in `project` whose video is here.
+  @concurrent func cachedImages(in project: ProjectID) async -> Set<ImageID> {
+    storage.cachedImages(in: project)
   }
 
   func makeStagingFolder() -> URL {
@@ -52,7 +57,12 @@ nonisolated struct VideoCache: Sendable {
     return copy
   }
 
-  @concurrent func trim(toBytes limit: Int = VideoCache.defaultLimit, now: Date = .now) async {
-    await storage.trim(toBytes: limit, now: now)
+  /// Removes the least recently used videos until the cache fits `limit`, but never one in `keeping`.
+  @concurrent func trim(
+    toBytes limit: Int = VideoCache.defaultLimit,
+    keeping kept: Set<OriginalKey> = [],
+    now: Date = .now
+  ) async {
+    await storage.trim(toBytes: limit, keeping: kept, now: now)
   }
 }

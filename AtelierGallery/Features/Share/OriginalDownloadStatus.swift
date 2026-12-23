@@ -40,9 +40,14 @@ struct OriginalDownloadStatus: View {
   }
 
   static func retryMessage(attempt: Int, retryDate: Date?, at date: Date) -> String {
+    "\(countdown(to: retryDate, at: date)) (\(attempt) of \(OriginalStore.maxRetries))"
+  }
+
+  /// "Trying again in N s", counting down to `retryDate`.
+  static func countdown(to retryDate: Date?, at date: Date) -> String {
     let remaining = (retryDate ?? date).timeIntervalSince(date)
     let seconds = max(Int(remaining.rounded(.up)), 1)
-    return "Trying again in \(seconds) s (\(attempt) of \(OriginalStore.maxRetries))"
+    return "Trying again in \(seconds) s"
   }
 
   static func preparingMessage(isPoster: Bool) -> String {

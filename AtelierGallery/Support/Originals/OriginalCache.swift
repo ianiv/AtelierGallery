@@ -57,6 +57,18 @@ nonisolated struct OriginalCache: Sendable {
     return names.contains { !$0.hasPrefix(".") && $0 != Self.strippedFolderName }
   }
 
+  /// The images in `project` with a finished download.
+  func cachedImages(in project: ProjectID) -> Set<ImageID> {
+    let folder = directory.appending(component: Self.pathComponent(project.rawValue), directoryHint: .isDirectory)
+    var images: Set<ImageID> = []
+    for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? [] {
+      guard let id = name.removingPercentEncoding else { continue }
+      let image = ImageID(id)
+      if hasFile(for: OriginalKey(project: project, image: image)) { images.insert(image) }
+    }
+    return images
+  }
+
   /// A new, not yet created folder for one download to write into.
   func makeStagingFolder() -> URL {
     directory.appending(components: Self.stagingName, UUID().uuidString, directoryHint: .isDirectory)
@@ -147,8 +159,14 @@ nonisolated struct OriginalCache: Sendable {
   }
 
   /// Deletes the least recently used originals until the cache is at most `limit` bytes, and any abandoned downloads.
-  @concurrent func trim(toBytes limit: Int = OriginalCache.defaultLimit, now: Date = .now) async {
+  /// The files for `kept` stay even when the cache is still over its limit without them.
+  @concurrent func trim(
+    toBytes limit: Int = OriginalCache.defaultLimit,
+    keeping kept: Set<OriginalKey> = [],
+    now: Date = .now
+  ) async {
     let manager = FileManager.default
+    let keptFolders = Set(kept.map { Self.comparablePath(folder(for: $0)) })
     removeAbandonedStaging(now: now)
     var entries: [(folder: URL, date: Date, size: Int)] = []
     for project in subfolders(of: directory) {
@@ -161,6 +179,7 @@ nonisolated struct OriginalCache: Sendable {
     guard total > limit else { return }
     for entry in entries.sorted(by: { $0.date < $1.date }) {
       guard total > limit else { break }
+      if keptFolders.contains(Self.comparablePath(entry.folder)) { continue }
       try? manager.removeItem(at: entry.folder)
       total -= entry.size
       let project = entry.folder.deletingLastPathComponent()
@@ -169,6 +188,13 @@ nonisolated struct OriginalCache: Sendable {
   }
 
   // MARK: - Private
+
+  /// A folder's path without the trailing slash a directory URL may or may not have.
+  private static func comparablePath(_ folder: URL) -> String {
+    var path = folder.standardizedFileURL.path(percentEncoded: false)
+    while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+    return path
+  }
 
   private static func isPNG(_ url: URL) -> Bool {
     guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
