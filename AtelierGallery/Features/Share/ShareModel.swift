@@ -32,7 +32,7 @@ final class ShareModel {
   typealias BackgroundRunner =
     @MainActor (String, @escaping @Sendable () async throws -> OriginalFile) async throws -> OriginalFile
   typealias Thumbnail = @MainActor (ImageID, ProjectID) async -> UIImage?
-  typealias Strip = @Sendable (OriginalFile, OriginalKey) async throws -> OriginalFile
+  typealias Strip = ShareFileSource.Strip
 
   enum Step: Equatable {
     /// The file is on its way; its `OriginalDownload`, or a video's `VideoDownload`, says how far.
@@ -54,7 +54,7 @@ final class ShareModel {
     case presenting(ShareItem)
   }
 
-  struct Request: Equatable {
+  nonisolated struct Request: Equatable, Sendable {
     let image: GalleryImage
     let project: ProjectID
     let removesMetadata: Bool
@@ -82,14 +82,11 @@ final class ShareModel {
     }
   }
 
-  @ObservationIgnored private let store: OriginalStore
-  @ObservationIgnored private let videos: VideoStore?
+  @ObservationIgnored private let source: ShareFileSource
   /// Keeps the video being shared from being trimmed until the share ends.
-  @ObservationIgnored private var lease: VideoLease?
-  @ObservationIgnored private let stripVideo: Strip
+  @ObservationIgnored private var lease: FileLease?
   @ObservationIgnored private let runInBackground: BackgroundRunner
   @ObservationIgnored private let thumbnail: Thumbnail
-  @ObservationIgnored private let strip: Strip
   @ObservationIgnored private let preparingDelay: Duration
   @ObservationIgnored private var attempt: UUID?
   @ObservationIgnored private var work: Task<Void, Never>?
@@ -108,22 +105,13 @@ final class ShareModel {
     strip: Strip? = nil,
     stripVideo: Strip? = nil
   ) {
-    self.store = store
-    self.videos = videos
+    source = ShareFileSource(store: store, videos: videos, strip: strip, stripVideo: stripVideo)
     downloads = store.downloads
     videoDownloads = videos?.downloads
     self.presenter = presenter
     self.preparingDelay = preparingDelay
     self.runInBackground = runInBackground
     self.thumbnail = thumbnail
-    let cache = store.cache
-    self.strip = strip ?? { file, key in try await cache.strippedCopy(of: file, for: key) }
-    let videoCache = videos?.cache
-    self.stripVideo =
-      stripVideo ?? { file, key in
-        guard let videoCache else { throw GalleryError.storageFailure("Videos aren't available.") }
-        return try await videoCache.strippedCopy(of: file, for: key)
-      }
   }
 
   convenience init(context: GalleryContext) {
@@ -154,10 +142,10 @@ final class ShareModel {
       image: image,
       project: project,
       removesMetadata: removingMetadata,
-      sharesVideo: asVideo && videos != nil
+      sharesVideo: asVideo && source.servesVideos
     )
     self.request = request
-    lease = request.sharesVideo ? videos?.leases.hold(request.key) : nil
+    lease = request.sharesVideo ? source.lease(request) : nil
     hasResumed = false
     resumesOnActive = false
     dismissError(for: request)
@@ -227,25 +215,17 @@ final class ShareModel {
 
   private func run(_ request: Request, attempt id: UUID) async {
     let key = request.key
-    let videos = request.sharesVideo ? videos : nil
-    let cached =
-      if let videos {
-        await videos.cachedFile(for: key.image, in: key.project)
-      } else {
-        await store.cachedFile(for: key.image, in: key.project)
-      }
-    if let cached {
+    if let cached = await source.cached(request) {
       guard attempt == id else { return }
       await deliver(cached, for: request, attempt: id)
       return
     }
     guard attempt == id else { return }
     phase = .working(key, .fetching)
-    let store = store
+    let source = source
     do {
-      let file = try await runInBackground(videos == nil ? "Share original" : "Share video") {
-        if let videos { return try await videos.file(for: key.image, in: key.project) }
-        return try await store.file(for: key.image, in: key.project)
+      let file = try await runInBackground(request.sharesVideo ? "Share video" : "Share original") {
+        try await source.fetch(request)
       }
       guard attempt == id else { return }
       await deliver(file, for: request, attempt: id)
@@ -261,7 +241,7 @@ final class ShareModel {
     if request.removesMetadata {
       let reveal = revealPreparing(for: key, attempt: id)
       do {
-        file = try await (request.sharesVideo ? stripVideo : strip)(original, key)
+        file = try await source.prepare(original, for: request)
       } catch {
         reveal.cancel()
         guard attempt == id else { return }
