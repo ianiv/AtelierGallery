@@ -2,6 +2,8 @@ import Foundation
 
 extension AppModel {
   static func launch() -> AppModel {
+    let launched = Date.now
+    Task { await ShareBatchFolder.sweep(madeBefore: launched) }
     #if DEBUG
     let options = LaunchOptions.current
     if let columns = options.columns { UserDefaults.standard.set(columns, forKey: GridLayout.columnsKey) }
