@@ -39,6 +39,11 @@ struct GridView: View {
       .toolbar { toolbar }
       .toolbar(selection.isSelecting ? .visible : .hidden, for: .bottomBar)
       .overlay(alignment: .bottom) { limitHint }
+      .background {
+        EscapeKey(isActive: selection.isSelecting) { selection.end() }
+          .frame(width: 0, height: 0)
+          .accessibilityHidden(true)
+      }
       .sensoryFeedback(.warning, trigger: selection.limitHintCount)
       .task(id: selection.limitHintCount) { await showLimitHint() }
       .sheet(

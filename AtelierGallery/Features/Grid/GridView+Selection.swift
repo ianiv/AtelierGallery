@@ -10,7 +10,6 @@ extension GridView {
     if selection.isSelecting {
       ToolbarItem(placement: .topBarTrailing) {
         Button("Done", systemImage: "xmark", role: .close) { selection.end() }
-          .keyboardShortcut(.cancelAction)
           .accessibilityIdentifier("grid.selectDone")
       }
       ToolbarItem(placement: .bottomBar) {
