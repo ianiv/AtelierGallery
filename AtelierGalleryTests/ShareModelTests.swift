@@ -19,6 +19,19 @@ final class FakeSharePresenter: SharePresenting {
   func finish() {
     completions.removeFirst()()
   }
+
+  private(set) var batches: [(items: [ShareItem], title: String)] = []
+  private var batchCompletions: [(Bool) -> Void] = []
+
+  func present(_ items: [ShareItem], title: String, completion: @escaping (_ completed: Bool) -> Void) {
+    batches.append((items, title))
+    batchCompletions.append(completion)
+  }
+
+  /// Plays the user closing the batch share sheet, having gone through with an activity or not.
+  func finishBatch(completed: Bool) {
+    batchCompletions.removeFirst()(completed)
+  }
 }
 
 /// Runs the operation like `BackgroundExecution`, but lets a test expire it as the system would.

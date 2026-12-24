@@ -20,6 +20,10 @@ protocol SharePresenting: AnyObject {
 
   /// Presents the sheet and calls `completion` once it has gone, whatever the user chose.
   func present(_ item: ShareItem, completion: @escaping () -> Void)
+
+  /// Presents the sheet for several files, headed by `title` and the first item's icon, and calls `completion` once it
+  /// has gone, with whether the user went through with an activity.
+  func present(_ items: [ShareItem], title: String, completion: @escaping (_ completed: Bool) -> Void)
 }
 
 /// One viewer's share: gets the original, or a video's file, (and strips its metadata, if asked) while a modal shows

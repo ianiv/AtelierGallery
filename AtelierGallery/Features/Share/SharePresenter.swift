@@ -12,14 +12,25 @@ final class SharePresenter: SharePresenting {
   static let presentationRetryDelay: Duration = .milliseconds(100)
 
   func present(_ item: ShareItem, completion: @escaping () -> Void) {
+    let source = OriginalShareItem(url: item.file.url, title: item.title, icon: item.icon)
+    present([source]) { _ in completion() }
+  }
+
+  func present(_ items: [ShareItem], title: String, completion: @escaping (_ completed: Bool) -> Void) {
+    let sources = items.enumerated().map { index, item in
+      OriginalShareItem(url: item.file.url, title: index == 0 ? title : nil, icon: index == 0 ? item.icon : nil)
+    }
+    present(sources, completion: completion)
+  }
+
+  private func present(_ sources: [OriginalShareItem], completion: @escaping (_ completed: Bool) -> Void) {
     guard let window = anchor?.window ?? window ?? Self.keyWindow else {
-      completion()
+      completion(false)
       return
     }
-    let controller = UIActivityViewController(
-      activityItems: [OriginalShareItem(url: item.file.url, title: item.title, icon: item.icon)], applicationActivities: nil)
-    controller.completionWithItemsHandler = { _, _, _, _ in completion() }
-    present(controller, in: window, attemptsLeft: Self.presentationAttempts, completion: completion)
+    let controller = UIActivityViewController(activityItems: sources, applicationActivities: nil)
+    controller.completionWithItemsHandler = { _, completed, _, _ in completion(completed) }
+    present(controller, in: window, attemptsLeft: Self.presentationAttempts) { completion(false) }
   }
 
   /// UIKit refuses to present from a controller that is being dismissed or still presenting another, and then never
