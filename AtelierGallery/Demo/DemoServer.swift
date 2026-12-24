@@ -31,6 +31,7 @@ nonisolated struct DemoServer: Sendable {
   /// How long an original takes, split evenly between rendering it and sending it.
   let originalTime: Duration
   private let originalRequests = RequestCounter()
+  private let rendering = RenderCounter()
   let videoRequests = RequestCounter()
   private let ratings = RatingOverrides()
 
@@ -92,7 +93,7 @@ nonisolated struct DemoServer: Sendable {
       let size = value("size").flatMap(ThumbnailSize.init(rawValue:)) ?? .large
       return thumbnail(at: index, in: project, size: size)
     case "original" where parts.count == 5:
-      return original(at: index, in: project)
+      return await original(at: index, in: project)
     case "video" where parts.count == 5:
       return await video(at: index, in: project, ifNoneMatch: request.value(forHTTPHeaderField: "If-None-Match"))
     default:
@@ -199,9 +200,26 @@ nonisolated struct DemoServer: Sendable {
     )
   }
 
-  private func original(at index: Int, in project: DemoFixtures.Project) -> DemoResponse {
+  /// In the batch-partial scenario, whether the original at `index` fails this time.
+  static func failsInBatchPartial(index: Int, request: Int) -> Bool {
+    index % 7 == 3 && request == 1
+  }
+
+  private func original(at index: Int, in project: DemoFixtures.Project) async -> DemoResponse {
     let image = DemoFixtures.image(at: index, in: project)
     let requests = originalRequests.count("\(project.id)/\(image.id)")
+    if scenario == .batchPartial, Self.failsInBatchPartial(index: index, request: requests) {
+      return error(500, "render_failed", "Atelier couldn't render this image.")
+    }
+    if scenario == .busyBatch {
+      guard rendering.begin(limit: 2) else {
+        var response = error(503, "busy", "Atelier is rendering other originals.")
+        response.headers["Retry-After"] = "1"
+        return response
+      }
+      defer { rendering.end() }
+      try? await Task.sleep(for: originalTime / 2)
+    }
     let refusals =
       switch scenario {
       case .busyOriginal: Self.busyOriginalRefusals
@@ -219,16 +237,20 @@ nonisolated struct DemoServer: Sendable {
     }
     var headers = [
       "Content-Type": "image/png",
-      "Content-Disposition": Self.contentDisposition("\(project.name) \(index)-\(image.seed).png"),
+      "Content-Disposition": Self.contentDisposition(originalName(at: index, image: image, in: project)),
     ]
     if image.isVideo { headers["X-Atelier-Poster"] = "1" }
     return DemoResponse(
       status: 200,
       headers: headers,
       body: data ?? Data(),
-      renderTime: originalTime / 2,
+      renderTime: scenario == .busyBatch ? .zero : originalTime / 2,
       transferTime: originalTime / 2
     )
+  }
+
+  private func originalName(at index: Int, image: GalleryImage, in project: DemoFixtures.Project) -> String {
+    scenario == .dupNames ? "\(project.name) \(index / 2).png" : "\(project.name) \(index)-\(image.seed).png"
   }
 
   static func contentDisposition(_ name: String) -> String {
@@ -287,6 +309,24 @@ private nonisolated final class RatingOverrides: Sendable {
 
   func set(_ rating: Int, for key: String) {
     ratings.withLock { $0[key] = rating }
+  }
+}
+
+/// How many originals the demo Mac is rendering, shared by every copy of a `DemoServer`.
+nonisolated final class RenderCounter: Sendable {
+  private let count = Mutex(0)
+
+  /// Starts a render unless `limit` are already running.
+  func begin(limit: Int) -> Bool {
+    count.withLock { count in
+      guard count < limit else { return false }
+      count += 1
+      return true
+    }
+  }
+
+  func end() {
+    count.withLock { $0 -= 1 }
   }
 }
 

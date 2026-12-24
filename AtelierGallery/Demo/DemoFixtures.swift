@@ -26,6 +26,12 @@ nonisolated enum DemoScenario: String, Sendable, CaseIterable {
   case videoFails = "video-fails"
   /// Videos take a while to prepare and to download.
   case videoSlow = "video-slow"
+  /// The Mac renders two originals at once and refuses a third as busy, without queueing it.
+  case busyBatch = "busy-batch"
+  /// Every image at an index that leaves 3 when divided by 7 fails to render the first time it is asked for.
+  case batchPartial = "batch-partial"
+  /// Pairs of images share a filename.
+  case dupNames = "dup-names"
 }
 
 /// A made-up Atelier library, served by `DemoServer` at `https://demo.atelier.invalid/gallery/v1`.
