@@ -6,6 +6,8 @@ import Synchronization
 /// Concurrent requests for the same image share one download, which is cancelled only when its last waiter is
 /// cancelled. A cancelled waiter returns at once, without waiting for the shared download. When the Mac is busy the
 /// download is retried up to `maxRetries` times, after the server's Retry-After capped at `maxRetryDelay`.
+///
+/// Trimming never removes an original that is downloading or held by a `FileLease`, such as one being shared.
 actor OriginalStore {
   typealias Download = @Sendable (OriginalKey, URL, @escaping @Sendable (Double) -> Void) async throws -> OriginalFile
   typealias Sleep = @Sendable (Duration) async throws -> Void
@@ -24,6 +26,7 @@ actor OriginalStore {
 
   nonisolated let cache: OriginalCache
   nonisolated let downloads: OriginalDownloads
+  nonisolated let leases = FileLeases()
   private let fetcher: Fetcher
 
   private typealias Waiter = CheckedContinuation<OriginalFile, any Error>
@@ -77,7 +80,7 @@ actor OriginalStore {
   }
 
   func trimCache(toBytes limit: Int = OriginalCache.defaultLimit) async {
-    await cache.trim(toBytes: limit)
+    await cache.trim(toBytes: limit, keeping: Set(flights.keys).union(leases.heldKeys))
   }
 
   /// How many callers share the download in flight for the image; 0 when there is none.

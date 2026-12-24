@@ -45,6 +45,7 @@
 		465AE210D6BBA00654701986 /* Identifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 119D1EF0AEDF717AA968FA02 /* Identifiers.swift */; };
 		47345625DA380AA4EBF45B26 /* ServerInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63468FFA7B8E1C5D03014481 /* ServerInfo.swift */; };
 		47E0A6970A66790B5A8FADA2 /* DemoFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F3F08570E3847D2BE55A051 /* DemoFixtures.swift */; };
+		47EC289BDCD25FAD85CAFE74 /* FileLeases.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5AD3FD2033D406AD2FD7D52 /* FileLeases.swift */; };
 		4AB043CD90EDA050315BCD6F /* StoreOriginalUpgrader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FDD13FD39E43F74F47EC38E /* StoreOriginalUpgrader.swift */; };
 		4CBABC9A9E7C97BEAB385E23 /* GalleryFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E051FBD18B03DDC797416EA /* GalleryFilterTests.swift */; };
 		4F3CFF6D8CA26980FD1BC409 /* OriginalDownloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEBAD55D91A1D0652876892D /* OriginalDownloadTests.swift */; };
@@ -87,6 +88,7 @@
 		8EEB3BEDF76C2C4402A8D7BB /* OriginalDownload.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9AB58BDE7E285B852270D33 /* OriginalDownload.swift */; };
 		8FC0E5F83F9705498BDC3F09 /* StubURLProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4481D4C3D2DFE0AC925EF4B /* StubURLProtocol.swift */; };
 		8FDA345853F1187C0915F408 /* ServerRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EE8A6037911DC484ED8446B /* ServerRecord.swift */; };
+		903AA42F0242BEF9374674ED /* ShareFileSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF94C7323CF616D4E8EA1C57 /* ShareFileSource.swift */; };
 		91AA6ECC7C061EC721F23DFE /* ImageMemoryCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27BC768997AB7A6EB61F51FB /* ImageMemoryCache.swift */; };
 		95FD48C4C55F240A092963DA /* GalleryError+UI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8C4302D77D20F18757299E4 /* GalleryError+UI.swift */; };
 		971FD29D33E2EF3F8C5B4F9B /* VideoFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6A018E62A90BABC9034933F /* VideoFixture.swift */; };
@@ -263,6 +265,7 @@
 		CF7DE910D1D5CBE1CA1814F4 /* ViewerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerModel.swift; sourceTree = "<group>"; };
 		D07CF0FA58EE914F487F8BC1 /* ShareModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareModelTests.swift; sourceTree = "<group>"; };
 		D1440B43DF0C32CF9BC0D55D /* OriginalUpgraderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalUpgraderTests.swift; sourceTree = "<group>"; };
+		D5AD3FD2033D406AD2FD7D52 /* FileLeases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileLeases.swift; sourceTree = "<group>"; };
 		D5F7B5D92B7FCFE3A80D0702 /* VideoPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlayback.swift; sourceTree = "<group>"; };
 		DAA5ED2D4E3F7D04EBE8D2F9 /* ProjectsSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsSnapshot.swift; sourceTree = "<group>"; };
 		E2CB3D6AF0F310DF07010572 /* GridLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridLayoutTests.swift; sourceTree = "<group>"; };
@@ -273,6 +276,7 @@
 		EAFF38887CDB29FBE8001F14 /* GridFilterUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridFilterUITests.swift; sourceTree = "<group>"; };
 		EC15C4A60B2194F8504659E8 /* ConnectModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectModel.swift; sourceTree = "<group>"; };
 		EEBAD55D91A1D0652876892D /* OriginalDownloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalDownloadTests.swift; sourceTree = "<group>"; };
+		EF94C7323CF616D4E8EA1C57 /* ShareFileSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareFileSource.swift; sourceTree = "<group>"; };
 		F3633EB22221FD12F0688FD1 /* GalleryImage+Accessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GalleryImage+Accessibility.swift"; sourceTree = "<group>"; };
 		F412BC7F8313070A6D745904 /* GalleryClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryClientTests.swift; sourceTree = "<group>"; };
 		F6A018E62A90BABC9034933F /* VideoFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoFixture.swift; sourceTree = "<group>"; };
@@ -354,6 +358,7 @@
 				FB94F9F42C5F6DD9EA43E546 /* BackgroundExecution.swift */,
 				8023F46E1E4AA9EF84126C70 /* CacheLocations.swift */,
 				50E864905D95CFA6438FE4CC /* ConnectionStore.swift */,
+				D5AD3FD2033D406AD2FD7D52 /* FileLeases.swift */,
 				171978B8EBFA87F10D94ECC1 /* LazyBox.swift */,
 				249E60B913DAFDD031C66972 /* SecretStore.swift */,
 				D7F71C61476C52C7F27B0E7F /* ImagePipeline */,
@@ -402,6 +407,7 @@
 				A2C7DD7672DC7E4AE2CECEF3 /* OriginalDownloadStatus.swift */,
 				2CC5673C54E343201855C76F /* OriginalShareItem.swift */,
 				F7FB861F05A462A76CE06543 /* ShareControl.swift */,
+				EF94C7323CF616D4E8EA1C57 /* ShareFileSource.swift */,
 				A34C61527E03DB0F381ACABD /* ShareModel.swift */,
 				0EAD749369FAE52248D1FD2A /* SharePresenter.swift */,
 				10EEB373DE084630A1CDB15B /* ShareProgressView.swift */,
@@ -778,6 +784,7 @@
 				563855344F09FB20C5E29B27 /* DemoURLProtocol.swift in Sources */,
 				455EA7E5B8AF77DDEE336CAD /* DemoVideo.swift in Sources */,
 				F5BA38EF302AB1FDF50B28B5 /* DiskCache.swift in Sources */,
+				47EC289BDCD25FAD85CAFE74 /* FileLeases.swift in Sources */,
 				DC6041EAA3A6EF8A11C2A333 /* GalleryClient.swift in Sources */,
 				6954BF4F07F64E857CBB83E1 /* GalleryContext.swift in Sources */,
 				EBA9CEB840BD92C775F98479 /* GalleryEndpoint.swift in Sources */,
@@ -824,6 +831,7 @@
 				8FDA345853F1187C0915F408 /* ServerRecord.swift in Sources */,
 				A95E00355B3FC57ADF296E50 /* ServerSettingsView.swift in Sources */,
 				064BD3DFA0EA63C2024EA08E /* ShareControl.swift in Sources */,
+				903AA42F0242BEF9374674ED /* ShareFileSource.swift in Sources */,
 				BB5DC5D126D40E0910A7326A /* ShareModel.swift in Sources */,
 				32E2896A4295C49EFC366DC6 /* SharePresenter.swift in Sources */,
 				59D39A563362B4E8DA18FAA9 /* ShareProgressView.swift in Sources */,

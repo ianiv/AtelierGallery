@@ -185,6 +185,34 @@ struct OriginalStoreTests {
     #expect(!manager.fileExists(atPath: abandoned.path()))
   }
 
+  @Test func trimCacheKeepsLeasedOriginals() async throws {
+    let store = makeStore(FakeOriginals())
+    let leased = try await store.file(for: image, in: project)
+    let other = try await store.file(for: ImageID("7"), in: project)
+    let lease = store.leases.hold(OriginalKey(project: project, image: image))
+    await store.trimCache(toBytes: 0)
+    #expect(FileManager.default.fileExists(atPath: leased.url.path()))
+    #expect(!FileManager.default.fileExists(atPath: other.url.path()))
+    lease.end()
+    await store.trimCache(toBytes: 0)
+    #expect(!FileManager.default.fileExists(atPath: leased.url.path()))
+  }
+
+  @Test func trimCacheKeepsAnOriginalBeingDownloadedAgain() async throws {
+    let server = FakeOriginals()
+    let store = makeStore(server)
+    let cached = try await store.file(for: image, in: project)
+    server.close()
+    try FileManager.default.removeItem(at: cached.url)
+    let again = Task { try await store.file(for: image, in: project) }
+    await waitForWaiters(1, on: store)
+    try FakeOriginals.body.write(to: cached.url)
+    await store.trimCache(toBytes: 0)
+    #expect(FileManager.default.fileExists(atPath: cached.url.path()))
+    server.open()
+    _ = try await again.value
+  }
+
   @Test func trimKeepsAStagingFolderThatIsStillInUse() async throws {
     let cache = OriginalCache(directory: directory)
     let staging = cache.makeStagingFolder()
@@ -279,6 +307,10 @@ nonisolated final class FakeOriginals: Sendable {
   }
 
   var stats: Stats { state.withLock { $0.stats } }
+
+  func close() {
+    state.withLock { $0.isOpen = false }
+  }
 
   func open() {
     let blocked = state.withLock { state in

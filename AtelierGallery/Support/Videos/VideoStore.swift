@@ -50,7 +50,7 @@ actor VideoStore {
 
   nonisolated let cache: VideoCache
   nonisolated let downloads: VideoDownloads
-  nonisolated let leases = VideoLeases()
+  nonisolated let leases = FileLeases()
   private let fetcher: Fetcher
 
   private typealias Waiter = CheckedContinuation<OriginalFile, any Error>
@@ -216,49 +216,4 @@ extension VideoStore.Fetcher {
   nonisolated static func pollDelay(_ retryAfter: Duration?) -> Duration {
     min(max(retryAfter ?? VideoStore.pollInterval.lowerBound, VideoStore.pollInterval.lowerBound), VideoStore.pollInterval.upperBound)
   }
-}
-
-/// The videos in use, such as the one playing and the one being shared, which trimming must leave alone.
-nonisolated final class VideoLeases: Sendable {
-  private let counts = Mutex<[OriginalKey: Int]>([:])
-
-  /// Keeps `key`'s file until the lease ends.
-  func hold(_ key: OriginalKey) -> VideoLease {
-    counts.withLock { $0[key, default: 0] += 1 }
-    return VideoLease(key: key, leases: self)
-  }
-
-  var heldKeys: Set<OriginalKey> {
-    counts.withLock { Set($0.keys) }
-  }
-
-  fileprivate func release(_ key: OriginalKey) {
-    counts.withLock { counts in
-      let remaining = (counts[key] ?? 1) - 1
-      counts[key] = remaining > 0 ? remaining : nil
-    }
-  }
-}
-
-/// One hold on a video's file. Ending it more than once, or letting it go, releases it once.
-nonisolated final class VideoLease: Sendable {
-  let key: OriginalKey
-  private let leases: VideoLeases
-  private let isHeld = Mutex(true)
-
-  fileprivate init(key: OriginalKey, leases: VideoLeases) {
-    self.key = key
-    self.leases = leases
-  }
-
-  func end() {
-    guard
-      isHeld.withLock({ held in
-        defer { held = false }; return held
-      })
-    else { return }
-    leases.release(key)
-  }
-
-  deinit { end() }
 }
