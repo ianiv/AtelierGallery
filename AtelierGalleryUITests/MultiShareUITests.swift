@@ -170,7 +170,8 @@ final class MultiShareUITests: XCTestCase {
   @MainActor func testAVideoWaitsForItsEncodeThenShares() throws {
     let app = launch(["-AGDemoScenario", "video-slow"])
     startSelecting(app)
-    cell(app, 9).press(forDuration: 0.05, thenDragTo: cell(app, 0))
+    let start = cell(app, 3).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)))
     select([15, 16], in: app)
     waitForTitle("2 Items Selected", in: app)
     app.buttons["grid.share"].tap()
@@ -260,8 +261,9 @@ final class MultiShareUITests: XCTestCase {
     XCTAssertEqual(selectedCount(app), 1, "A tap outside a menu only closes it")
   }
 
-  /// Run on an iPad: the sheet is a popover from Share, and Escape leaves selection mode.
-  @MainActor func testIPadSharesFromAPopoverAndEscapeLeaves() throws {
+  /// Run on an iPad: the sheet is a popover, and closing it keeps the selection. XCUITest's Escape key never reaches
+  /// the app, so Escape leaving selection mode is checked by hand.
+  @MainActor func testIPadSharesFromAPopover() throws {
     guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
     let app = launch(["-AGDemoOriginalTime", "1"])
     startSelecting(app)
@@ -273,7 +275,7 @@ final class MultiShareUITests: XCTestCase {
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)).tap()
     XCTAssertTrue(shareSheet(app).waitForNonExistence(timeout: 10))
     waitForTitle("3 Images Selected", in: app)
-    app.typeKey(.escape, modifierFlags: [])
-    XCTAssertTrue(app.buttons["grid.select"].waitForExistence(timeout: 5), "Escape leaves selection mode")
+    app.buttons["grid.selectDone"].tap()
+    XCTAssertTrue(app.buttons["grid.select"].waitForExistence(timeout: 5))
   }
 }
