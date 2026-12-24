@@ -6,24 +6,49 @@ struct GridView: View {
   let model: GridModel
   let zoomNamespace: Namespace.ID
 
-  @Environment(AppModel.self) private var app
+  @Environment(AppModel.self) var app
   @Environment(\.displayScale) private var displayScale
+  @Environment(\.scenePhase) private var scenePhase
   @AppStorage(GridLayout.columnsKey) private var preferredColumns = GridLayout.defaultColumns
+  @AppStorage(ShareSettings.removesMetadataKey) var removesMetadata = ShareSettings.removesMetadataDefault
   @State private var width: CGFloat = 0
-  @State private var position = ScrollPosition(idType: ImageID.self)
+  @State var position = ScrollPosition(idType: ImageID.self)
   @State private var pinchBaseline: CGFloat = 1
+  @State private var selectionBox = LazyBox<GridSelection>()
+  @State private var batchBox = LazyBox<BatchShareModel>()
+  @State var drag = SelectionDrag()
+  @State var showsLimitHint = false
+
+  static let limitMessage = "You can share up to \(GridSelection.limit) items at a time"
+
+  var selection: GridSelection {
+    selectionBox { GridSelection() }
+  }
+
+  var batch: BatchShareModel {
+    batchBox { BatchShareModel(context: context) }
+  }
 
   var body: some View {
-    @Bindable var app = app
     let layout = GridLayout(width: width, preferredColumns: preferredColumns)
     content(layout)
-      .navigationTitle(project.name)
-      .navigationSubtitle(subtitle)
+      .navigationTitle(selection.isSelecting ? selectionTitle : project.name)
+      .navigationSubtitle(selection.isSelecting ? selectionSubtitle : subtitle)
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
-          GridFilterMenu(filter: $app.gridFilter)
-        }
+      .navigationBarBackButtonHidden(selection.isSelecting)
+      .toolbar { toolbar }
+      .toolbar(selection.isSelecting ? .visible : .hidden, for: .bottomBar)
+      .overlay(alignment: .bottom) { limitHint }
+      .sensoryFeedback(.warning, trigger: selection.limitHintCount)
+      .task(id: selection.limitHintCount) { await showLimitHint() }
+      .sheet(
+        isPresented: Binding(get: { batch.isShowingModal }, set: { _ in }),
+        onDismiss: { batch.modalDidDismiss() },
+        content: { BatchShareProgressView(batch: batch) }
+      )
+      .onChange(of: scenePhase, initial: true) { batch.isSceneActive = scenePhase == .active }
+      .onChange(of: model.images.isEmpty) { _, isEmpty in
+        if isEmpty { selection.end() }
       }
       .safeAreaInset(edge: .bottom) {
         if let bannerError {
@@ -39,7 +64,11 @@ struct GridView: View {
       .animation(.smooth, value: model.ratings.failure)
       .sensoryFeedback(.error, trigger: model.ratings.failureCount) { _, _ in isOnTop }
       .task { await model.loadFirstPage() }
-      .onDisappear { model.stopPrefetching() }
+      .onDisappear {
+        model.stopPrefetching()
+        batch.cancel()
+        if batch.isIdle { selection.end() }
+      }
       .onChange(of: layout.thumbnailSpec(scale: displayScale), initial: true) { _, spec in
         model.thumbnailSpec = spec
       }
@@ -51,7 +80,10 @@ struct GridView: View {
         guard let image, !model.isMostlyVisible(image) else { return }
         position.scrollTo(id: image, anchor: .center)
       }
-      .onChange(of: app.gridFilter, initial: true) { _, filter in model.apply(filter) }
+      .onChange(of: app.gridFilter, initial: true) { _, filter in
+        model.apply(filter)
+        pruneSelection()
+      }
       .onChange(of: model.isProjectGone) { _, gone in
         if gone { app.projectWentAway(named: project.name) }
       }
@@ -77,45 +109,37 @@ struct GridView: View {
           spacing: GridLayout.spacing
         ) {
           ForEach(model.images) { image in
-            NavigationLink(value: Route.viewer(model.project, start: image.id)) {
-              ThumbnailCell(
-                image: image,
-                pipeline: context.thumbnails,
-                key: context.thumbnailKey(image.id, in: model.project, size: spec.size),
-                maxPixel: spec.maxPixel
-              )
-            }
-            .buttonStyle(.plain)
-            .accessibilityActions {
-              if canRate {
-                ForEach(0...5, id: \.self) { rating in
-                  Button(rating == 0 ? "Clear Rating" : "Rate \(RatingText.spoken(rating))") {
-                    model.ratings.set(rating, for: image.id)
-                  }
-                }
-              }
-            }
-            .accessibilityIdentifier("grid.cell.\(image.id.rawValue)")
-            .overlay {
-              ThumbnailBadges(image: image, isCompact: layout.cellSide < ThumbnailCell.compactSide)
-            }
-            .matchedTransitionSource(id: image.id, in: zoomNamespace)
-            .contextMenu {
-              if canRate { ratingPicker(for: image) }
-            }
+            GridCell(
+              image: image,
+              project: model.project,
+              context: context,
+              spec: spec,
+              isCompact: layout.cellSide < ThumbnailCell.compactSide,
+              selection: selection,
+              ratings: model.ratings,
+              canRate: canRate,
+              zoomNamespace: zoomNamespace,
+              order: { model.images.map(\.id) },
+              open: { app.path.append(.viewer(model.project, start: image.id)) }
+            )
           }
         }
         .scrollTargetLayout()
+        .gesture(selectionDrag(layout))
         footer
       }
     }
     .scrollPosition($position)
+    .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, geometry in drag.geometry = geometry }
     .onScrollTargetVisibilityChange(idType: ImageID.self, threshold: 0.1) { model.noteVisible($0) }
     .onScrollTargetVisibilityChange(idType: ImageID.self, threshold: 0.9) { model.noteMostlyVisible($0) }
     .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     .scrollEdgeEffectStyle(.soft, for: .top)
     .simultaneousGesture(pinch)
-    .refreshable { await model.refresh() }
+    .refreshable {
+      await model.refresh()
+      pruneSelection()
+    }
     .accessibilityIdentifier("grid.scroll")
   }
 
@@ -125,21 +149,6 @@ struct GridView: View {
   private var isOnTop: Bool {
     guard case .project(let top) = app.path.last else { return false }
     return top.id == model.project
-  }
-
-  private func ratingPicker(for image: GalleryImage) -> some View {
-    Picker(
-      "Rating",
-      selection: Binding(get: { image.rating }, set: { model.ratings.set($0, for: image.id) })
-    ) {
-      ForEach(0...5, id: \.self) { rating in
-        Text(RatingText.stars(rating))
-          .accessibilityLabel(RatingText.spoken(rating))
-          .tag(rating)
-      }
-    }
-    .pickerStyle(.inline)
-    .accessibilityIdentifier("grid.ratingPicker")
   }
 
   @ViewBuilder

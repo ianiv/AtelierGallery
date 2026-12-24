@@ -19,7 +19,7 @@ final class GridSelection {
 
   private(set) var isSelecting = false
   private(set) var selected: Set<ImageID> = []
-  /// Where a Shift-click or "Select Range from Last" starts.
+  /// Where "Select Range from Last" starts.
   private(set) var lastToggled: ImageID?
   /// Goes up each time a choice is refused at the limit, to trigger the haptic and the hint.
   private(set) var limitHintCount = 0

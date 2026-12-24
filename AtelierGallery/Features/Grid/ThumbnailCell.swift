@@ -6,6 +6,8 @@ struct ThumbnailCell: View {
   let pipeline: ThumbnailPipeline
   let key: ThumbnailKey
   let maxPixel: Int
+  var isSelecting = false
+  var isSelected = false
 
   /// Cells narrower than this are compact.
   static let compactSide: CGFloat = 70
@@ -20,8 +22,38 @@ struct ThumbnailCell: View {
       .contentShape(.rect)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(image.accessibilitySummary)
-      .accessibilityHint(image.prompt)
-      .accessibilityAddTraits(.isButton)
+      .accessibilityHint(isSelecting ? (isSelected ? "Double-tap to deselect" : "Double-tap to select") : image.prompt)
+      .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+  }
+}
+
+/// A cell's mark in selection mode: an accent checkmark in a white ring when selected, an empty ring otherwise. It sits
+/// top-trailing, clear of the rating and video badges. Plain drawing, no glass, so the grid still scrolls cheaply.
+struct SelectionMark: View {
+  let isSelected: Bool
+
+  var body: some View {
+    ZStack(alignment: .topTrailing) {
+      if isSelected { Color.white.opacity(0.15) }
+      Group {
+        if isSelected {
+          Image(systemName: "checkmark.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, Color.accentColor)
+        } else {
+          Image(systemName: "circle")
+            .foregroundStyle(.white)
+            .background(.black.opacity(0.2), in: .circle)
+        }
+      }
+      .font(.system(size: 22))
+      .overlay(Circle().stroke(.white, lineWidth: isSelected ? 1.5 : 0))
+      .shadow(color: .black.opacity(0.3), radius: 1)
+      .padding(5)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 
