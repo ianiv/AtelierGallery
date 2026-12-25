@@ -125,12 +125,15 @@ final class BatchShareModel {
     isModalOnScreen = true
   }
 
-  /// The modal has gone: present the share sheet if that is why it went, or stop if something else closed it.
+  /// The modal has gone: present the share sheet if that is why it went or the files are ready, or stop if something
+  /// else closed it.
   func modalDidDismiss() {
     isModalOnScreen = false
     switch phase {
     case .handingOff(let items): present(items)
-    case .working, .failed, .ready: cancel()
+    case .ready(let items) where isSceneActive: present(items)
+    case .ready: break
+    case .working, .failed: cancel()
     case .idle, .checking, .presenting: break
     }
   }
@@ -268,7 +271,7 @@ final class BatchShareModel {
     }
     if !isSceneActive {
       phase = .ready(items)
-    } else if phase == .checking {
+    } else if phase == .checking || !isModalOnScreen {
       present(items)
     } else {
       phase = .handingOff(items)

@@ -125,19 +125,19 @@ nonisolated final class BatchOriginals: Sendable {
 
 @Suite(.timeLimit(.minutes(1)))
 struct BatchShareModelTests {
-  private let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-  private let project = ProjectID("UG9ydHJhaXRz")
-  private let images = (0..<5).map { FakeProject.image($0) }
+  let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+  let project = ProjectID("UG9ydHJhaXRz")
+  let images = (0..<5).map { FakeProject.image($0) }
 
-  private var folderRoot: URL { directory.appending(component: "Share") }
+  var folderRoot: URL { directory.appending(component: "Share") }
 
-  private func makeStore(_ server: BatchOriginals, sleep: @escaping OriginalStore.Sleep = { _ in }) -> OriginalStore {
+  func makeStore(_ server: BatchOriginals, sleep: @escaping OriginalStore.Sleep = { _ in }) -> OriginalStore {
     OriginalStore(cache: OriginalCache(directory: directory.appending(component: "o")), sleep: sleep) { key, folder, _ in
       try await server.download(key, into: folder)
     }
   }
 
-  private func makeModel(
+  func makeModel(
     _ store: OriginalStore,
     videos: VideoStore? = nil,
     presenter: FakeSharePresenter = FakeSharePresenter(),
@@ -157,25 +157,25 @@ struct BatchShareModelTests {
     )
   }
 
-  private func requests(_ count: Int, removingMetadata: Bool = false) -> [ShareModel.Request] {
+  func requests(_ count: Int, removingMetadata: Bool = false) -> [ShareModel.Request] {
     images.prefix(count).map { ShareModel.Request(image: $0, project: project, removesMetadata: removingMetadata, sharesVideo: false) }
   }
 
-  private func key(_ index: Int) -> OriginalKey { OriginalKey(project: project, image: images[index].id) }
+  func key(_ index: Int) -> OriginalKey { OriginalKey(project: project, image: images[index].id) }
 
-  private func wait(until condition: () -> Bool) async {
+  func wait(until condition: () -> Bool) async {
     while !condition() { await Task.yield() }
   }
 
-  private func handOffItems(_ model: BatchShareModel) -> [ShareItem]? {
+  func handOffItems(_ model: BatchShareModel) -> [ShareItem]? {
     if case .handingOff(let items) = model.phase { items } else { nil }
   }
 
-  private func failure(_ model: BatchShareModel) -> BatchShareModel.Failure? {
+  func failure(_ model: BatchShareModel) -> BatchShareModel.Failure? {
     if case .failed(let failure) = model.phase { failure } else { nil }
   }
 
-  private func batchFolders() -> [URL] {
+  func batchFolders() -> [URL] {
     (try? FileManager.default.contentsOfDirectory(at: folderRoot, includingPropertiesForKeys: nil)) ?? []
   }
 
@@ -203,10 +203,37 @@ struct BatchShareModelTests {
     #expect(server.totalStarted == 5)
   }
 
+  @Test func aBatchThatSettlesBeforeTheModalAppearsPresentsDirectly() async throws {
+    let presenter = FakeSharePresenter()
+    let model = makeModel(makeStore(BatchOriginals()), presenter: presenter)
+    model.start(requests(2))
+    await wait { !presenter.batches.isEmpty }
+    #expect(presenter.batches.first?.items.count == 2)
+    #expect(handOffItems(model) == nil)
+  }
+
+  @Test func dismissingTheModalOfAReadyBatchKeepsIt() async throws {
+    let server = BatchOriginals(holding: [images[0].id])
+    let presenter = FakeSharePresenter()
+    let model = makeModel(makeStore(server), presenter: presenter)
+    model.start(requests(1))
+    model.modalDidAppear()
+    await server.wait { $0.inFlight == 1 }
+    model.isSceneActive = false
+    server.releaseAll()
+    await wait { if case .ready = model.phase { true } else { false } }
+    model.modalDidDismiss()
+    #expect(!model.isShowingModal)
+    #expect(presenter.batches.isEmpty)
+    model.isSceneActive = true
+    #expect(presenter.batches.first?.items.count == 1)
+  }
+
   @Test func fetchesAtMostTwoOriginalsAtOnce() async throws {
     let server = BatchOriginals(holding: Set(images.map(\.id)))
     let model = makeModel(makeStore(server))
     model.start(requests(5))
+    model.modalDidAppear()
     await server.wait { $0.inFlight == 2 }
     for _ in 0..<100 { await Task.yield() }
     #expect(server.totalStarted == 2)
@@ -231,6 +258,7 @@ struct BatchShareModelTests {
     let mixed =
       clips.map { ShareModel.Request(image: $0, project: project, removesMetadata: false, sharesVideo: true) } + requests(2)
     model.start(mixed)
+    model.modalDidAppear()
     await server.wait { $0.started == 3 }
     await originals.wait { $0.inFlight == 2 }
     #expect(model.noun == "5 Items")
@@ -244,6 +272,7 @@ struct BatchShareModelTests {
     let server = BatchOriginals(holding: [images[2].id])
     let model = makeModel(makeStore(server))
     model.start(requests(3))
+    model.modalDidAppear()
     await wait { model.doneCount == 2 }
     #expect(model.doneBytes == Int64(FakeOriginals.body.count * 2))
     #expect(BatchShareProgressView.count(done: 2, of: 3, bytes: 0) == "2 of 3")
@@ -275,6 +304,7 @@ struct BatchShareModelTests {
     let presenter = FakeSharePresenter()
     let model = makeModel(makeStore(server), presenter: presenter)
     model.start(requests(3))
+    model.modalDidAppear()
     await wait { failure(model) != nil }
     let failure = try #require(failure(model))
     #expect(failure == .init(error: .notFound(code: "image_not_found"), missing: 1, total: 3, stopsBatch: false))
@@ -334,6 +364,7 @@ struct BatchShareModelTests {
       return file
     }
     model.start(requests(2, removingMetadata: true))
+    model.modalDidAppear()
     await wait { handOffItems(model) != nil }
     #expect(stripped.names.sorted() == ["99999.png", "100000.png"].sorted())
   }
@@ -345,6 +376,7 @@ struct BatchShareModelTests {
       return file
     }
     model.start(requests(2))
+    model.modalDidAppear()
     await wait { handOffItems(model) != nil }
     #expect(stripped.names.isEmpty)
   }
@@ -367,6 +399,7 @@ struct BatchShareModelTests {
     let server = BatchOriginals(filename: { _ in "Portraits.png" })
     let model = makeModel(makeStore(server))
     model.start(requests(3))
+    model.modalDidAppear()
     await wait { handOffItems(model) != nil }
     #expect(handOffItems(model)?.map(\.file.filename) == ["Portraits.png", "Portraits 2.png", "Portraits 3.png"])
   }
@@ -386,6 +419,7 @@ struct BatchShareModelTests {
     let model = makeModel(makeStore(BatchOriginals()), presenter: presenter)
     var completions = 0
     model.start(requests(2)) { completions += 1 }
+    model.modalDidAppear()
     await wait { handOffItems(model) != nil }
     model.modalDidDismiss()
     #expect(batchFolders().count == 1)
@@ -408,65 +442,5 @@ struct BatchShareModelTests {
     #expect(BatchShareModel.sheetTitle(images: 2, videos: 1) == "2 Images and 1 Video")
     #expect(BatchShareModel.sheetTitle(images: 0, videos: 3) == "3 Videos")
     #expect(BatchShareProgressView.count(done: 3, of: 5, bytes: 61_000_000) == "3 of 5 · 61 MB")
-  }
-}
-
-// MARK: - Background
-
-extension BatchShareModelTests {
-  @Test func aCachedBatchReadyInTheBackgroundPresentsOnReturnWithoutTheModal() async throws {
-    let server = BatchOriginals()
-    let store = makeStore(server)
-    for image in images.prefix(2) { _ = try await store.file(for: image.id, in: project) }
-    let presenter = FakeSharePresenter()
-    let model = makeModel(store, presenter: presenter)
-    model.start(requests(2))
-    model.isSceneActive = false
-    await wait { if case .ready = model.phase { true } else { false } }
-    #expect(!model.isShowingModal)
-    #expect(presenter.batches.isEmpty)
-    model.isSceneActive = true
-    #expect(presenter.batches.first?.items.count == 2)
-    #expect(handOffItems(model) == nil)
-  }
-
-  @Test func aBatchThatFinishesInTheBackgroundWaitsForTheApp() async throws {
-    let server = BatchOriginals(holding: [images[0].id])
-    let model = makeModel(makeStore(server))
-    model.start(requests(2))
-    model.modalDidAppear()
-    await server.wait { $0.inFlight == 1 }
-    model.isSceneActive = false
-    server.releaseAll()
-    await wait { if case .ready = model.phase { true } else { false } }
-    #expect(model.isShowingModal)
-    model.isSceneActive = true
-    #expect(handOffItems(model) != nil)
-  }
-
-  @Test func itemsCutOffInTheBackgroundStartAgainOnEveryReturn() async throws {
-    let server = BatchOriginals(holding: [images[0].id, images[1].id, images[2].id])
-    let runner = FakeBatchRunner()
-    let model = makeModel(makeStore(server), runner: runner)
-    model.start(requests(3))
-    await server.wait { $0.inFlight == 2 }
-    server.release(images[0].id)
-    await wait { model.doneCount == 1 }
-    await server.wait { $0.inFlight == 2 }
-
-    for round in 1...2 {
-      model.isSceneActive = false
-      runner.expire()
-      await server.wait { $0.inFlight == 0 }
-      for _ in 0..<50 { await Task.yield() }
-      #expect(model.phase == .working)
-      #expect(runner.runs == round)
-      model.isSceneActive = true
-      await server.wait { $0.inFlight == 2 }
-      #expect(runner.runs == round + 1)
-    }
-    server.releaseAll()
-    await wait { handOffItems(model) != nil }
-    #expect(server.started(images[0].id) == 1)
   }
 }

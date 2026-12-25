@@ -17,7 +17,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
   }
 }
 
-/// Escape on a hardware keyboard, for the screen that has claimed it.
+/// Escape on a hardware keyboard, for the screen that claimed it most recently.
 ///
 /// The system keeps Escape for its own behaviours, so neither `keyboardShortcut` nor `onKeyPress` sees it. A main menu
 /// command that asks for priority over system behaviour does. The command is in the menu only while claimed, so the
@@ -30,19 +30,23 @@ enum EscapeCommand {
     let action: () -> Void
   }
 
-  private(set) static var current: Claim? {
+  /// Oldest first. Grids in other windows keep their claims, so one releasing hands Escape back to the one before.
+  private static var claims: [Claim] = [] {
     didSet { UIMenuSystem.main.setNeedsRebuild() }
   }
 
-  /// Escape calls `action` until `owner` releases it or another owner claims it.
+  static var current: Claim? { claims.last }
+
+  /// Escape calls `action` until `owner` releases it, unless another owner claims it later.
   static func claim(_ title: String, owner: UUID, action: @escaping () -> Void) {
-    current = Claim(owner: owner, title: title, action: action)
+    claims.removeAll { $0.owner == owner }
+    claims.append(Claim(owner: owner, title: title, action: action))
   }
 
-  /// Gives up `owner`'s claim, leaving another owner's in place, as a grid in another window may hold it.
+  /// Gives up `owner`'s claim, leaving other owners' in place.
   static func release(owner: UUID) {
-    guard current?.owner == owner else { return }
-    current = nil
+    guard claims.contains(where: { $0.owner == owner }) else { return }
+    claims.removeAll { $0.owner == owner }
   }
 
   fileprivate static var command: UIKeyCommand? {
