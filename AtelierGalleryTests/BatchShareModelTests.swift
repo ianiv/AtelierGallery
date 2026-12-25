@@ -381,6 +381,53 @@ struct BatchShareModelTests {
     #expect(server.totalStarted == 0)
   }
 
+  @Test func reportsWhetherTheShareWasCompleted() async throws {
+    let presenter = FakeSharePresenter()
+    let model = makeModel(makeStore(BatchOriginals()), presenter: presenter)
+    var completions = 0
+    model.start(requests(2)) { completions += 1 }
+    await wait { handOffItems(model) != nil }
+    model.modalDidDismiss()
+    #expect(batchFolders().count == 1)
+    presenter.finishBatch(completed: false)
+    #expect(model.phase == .idle)
+    #expect(completions == 0)
+    #expect(batchFolders().isEmpty)
+
+    model.start(requests(2)) { completions += 1 }
+    await wait { presenter.batches.count == 2 }
+    presenter.finishBatch(completed: true)
+    #expect(completions == 1)
+    #expect(model.isIdle)
+  }
+
+  @Test func namesWhatIsShared() {
+    #expect(BatchShareModel.noun(images: 1, videos: 0) == "1 Image")
+    #expect(BatchShareModel.noun(images: 0, videos: 2) == "2 Videos")
+    #expect(BatchShareModel.noun(images: 2, videos: 1) == "3 Items")
+    #expect(BatchShareModel.sheetTitle(images: 2, videos: 1) == "2 Images and 1 Video")
+    #expect(BatchShareModel.sheetTitle(images: 0, videos: 3) == "3 Videos")
+    #expect(BatchShareProgressView.count(done: 3, of: 5, bytes: 61_000_000) == "3 of 5 · 61 MB")
+  }
+}
+
+// MARK: - Background
+
+extension BatchShareModelTests {
+  @Test func aCachedBatchReadyInTheBackgroundWaitsForTheApp() async throws {
+    let server = BatchOriginals()
+    let store = makeStore(server)
+    for image in images.prefix(2) { _ = try await store.file(for: image.id, in: project) }
+    let presenter = FakeSharePresenter()
+    let model = makeModel(store, presenter: presenter)
+    model.start(requests(2))
+    model.isSceneActive = false
+    await wait { if case .ready = model.phase { true } else { false } }
+    #expect(presenter.batches.isEmpty)
+    model.isSceneActive = true
+    #expect(handOffItems(model)?.count == 2)
+  }
+
   @Test func aBatchThatFinishesInTheBackgroundWaitsForTheApp() async throws {
     let server = BatchOriginals(holding: [images[0].id])
     let model = makeModel(makeStore(server))
@@ -418,34 +465,5 @@ struct BatchShareModelTests {
     server.releaseAll()
     await wait { handOffItems(model) != nil }
     #expect(server.started(images[0].id) == 1)
-  }
-
-  @Test func reportsWhetherTheShareWasCompleted() async throws {
-    let presenter = FakeSharePresenter()
-    let model = makeModel(makeStore(BatchOriginals()), presenter: presenter)
-    var completions = 0
-    model.start(requests(2)) { completions += 1 }
-    await wait { handOffItems(model) != nil }
-    model.modalDidDismiss()
-    #expect(batchFolders().count == 1)
-    presenter.finishBatch(completed: false)
-    #expect(model.phase == .idle)
-    #expect(completions == 0)
-    #expect(batchFolders().isEmpty)
-
-    model.start(requests(2)) { completions += 1 }
-    await wait { presenter.batches.count == 2 }
-    presenter.finishBatch(completed: true)
-    #expect(completions == 1)
-    #expect(model.isIdle)
-  }
-
-  @Test func namesWhatIsShared() {
-    #expect(BatchShareModel.noun(images: 1, videos: 0) == "1 Image")
-    #expect(BatchShareModel.noun(images: 0, videos: 2) == "2 Videos")
-    #expect(BatchShareModel.noun(images: 2, videos: 1) == "3 Items")
-    #expect(BatchShareModel.sheetTitle(images: 2, videos: 1) == "2 Images and 1 Video")
-    #expect(BatchShareModel.sheetTitle(images: 0, videos: 3) == "3 Videos")
-    #expect(BatchShareProgressView.count(done: 3, of: 5, bytes: 61_000_000) == "3 of 5 · 61 MB")
   }
 }

@@ -43,6 +43,7 @@ final class BatchShareModel {
   @ObservationIgnored private var leases: [FileLease] = []
   @ObservationIgnored private var folder: ShareBatchFolder?
   @ObservationIgnored private var attempt: UUID?
+  /// Holds the model until the fetches finish or `cancel()` stops them.
   @ObservationIgnored private var work: Task<Void, Never>?
   @ObservationIgnored private var reveal: Task<Void, Never>?
   @ObservationIgnored private var preview: Task<UIImage?, Never>?
@@ -137,14 +138,6 @@ final class BatchShareModel {
     }
   }
 
-  /// Fails the batch when the device is too full for the files and their stripped copies.
-  private func hasRoom() -> Bool {
-    guard let space = freeSpace(), space < Self.requiredFreeSpace else { return true }
-    let error = GalleryError.storageFailure("There isn't enough free space on this device to share these files.")
-    phase = .failed(Failure(error: error, missing: requests.count - doneCount, total: requests.count, stopsBatch: true))
-    return false
-  }
-
   private func launch(showingModal: Bool) {
     let id = UUID()
     attempt = id
@@ -166,7 +159,7 @@ final class BatchShareModel {
       guard attempt == id else { return }
       if allCached { revealWorking(after: preparingDelay, attempt: id) } else { phase = .working }
     }
-    try? await runInBackground("Share items") { [weak self] in await self?.fetchAll(attempt: id) }
+    try? await runInBackground("Share items") { await self.fetchAll(attempt: id) }
     guard attempt == id else { return }
     reveal?.cancel()
     await settle(attempt: id)
@@ -264,10 +257,12 @@ final class BatchShareModel {
         icon: icon
       )
     }
-    if phase == .checking {
+    if !isSceneActive {
+      phase = .ready(items)
+    } else if phase == .checking {
       present(items)
     } else {
-      phase = isSceneActive ? .handingOff(items) : .ready(items)
+      phase = .handingOff(items)
     }
   }
 
@@ -307,17 +302,6 @@ final class BatchShareModel {
     }
   }
 
-  private func previewImage() async -> UIImage? {
-    guard let preview else { return nil }
-    let wait = ShareModel.iconWait
-    let timeout = Task {
-      try? await Task.sleep(for: wait)
-      preview.cancel()
-    }
-    defer { timeout.cancel() }
-    return await preview.value
-  }
-
   private func present(_ items: [ShareItem]) {
     phase = .presenting(items)
     let title = Self.sheetTitle(
@@ -350,5 +334,26 @@ final class BatchShareModel {
   private nonisolated static func size(of file: OriginalFile) -> Int64 {
     let size = try? file.url.resourceValues(forKeys: [.fileSizeKey]).fileSize
     return Int64(size ?? 0)
+  }
+}
+
+extension BatchShareModel {
+  /// Fails the batch when the device is too full for the files and their stripped copies.
+  private func hasRoom() -> Bool {
+    guard let space = freeSpace(), space < Self.requiredFreeSpace else { return true }
+    let error = GalleryError.storageFailure("There isn't enough free space on this device to share these files.")
+    phase = .failed(Failure(error: error, missing: requests.count - doneCount, total: requests.count, stopsBatch: true))
+    return false
+  }
+
+  private func previewImage() async -> UIImage? {
+    guard let preview else { return nil }
+    let wait = ShareModel.iconWait
+    let timeout = Task {
+      try? await Task.sleep(for: wait)
+      preview.cancel()
+    }
+    defer { timeout.cancel() }
+    return await preview.value
   }
 }
