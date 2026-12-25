@@ -414,7 +414,7 @@ struct BatchShareModelTests {
 // MARK: - Background
 
 extension BatchShareModelTests {
-  @Test func aCachedBatchReadyInTheBackgroundWaitsForTheApp() async throws {
+  @Test func aCachedBatchReadyInTheBackgroundPresentsOnReturnWithoutTheModal() async throws {
     let server = BatchOriginals()
     let store = makeStore(server)
     for image in images.prefix(2) { _ = try await store.file(for: image.id, in: project) }
@@ -423,15 +423,18 @@ extension BatchShareModelTests {
     model.start(requests(2))
     model.isSceneActive = false
     await wait { if case .ready = model.phase { true } else { false } }
+    #expect(!model.isShowingModal)
     #expect(presenter.batches.isEmpty)
     model.isSceneActive = true
-    #expect(handOffItems(model)?.count == 2)
+    #expect(presenter.batches.first?.items.count == 2)
+    #expect(handOffItems(model) == nil)
   }
 
   @Test func aBatchThatFinishesInTheBackgroundWaitsForTheApp() async throws {
     let server = BatchOriginals(holding: [images[0].id])
     let model = makeModel(makeStore(server))
     model.start(requests(2))
+    model.modalDidAppear()
     await server.wait { $0.inFlight == 1 }
     model.isSceneActive = false
     server.releaseAll()

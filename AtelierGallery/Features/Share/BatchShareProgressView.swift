@@ -11,6 +11,7 @@ struct BatchShareProgressView: View {
       buttons
     }
     .modifier(ShareSheetChrome())
+    .onAppear { batch.modalDidAppear() }
     .animation(.smooth, value: batch.phase)
     .onChange(of: batch.phase) { _, phase in
       guard case .failed(let failure) = phase else { return }

@@ -17,7 +17,8 @@ extension BatchShareModel {
 
   var isShowingModal: Bool {
     switch phase {
-    case .working, .failed, .ready: true
+    case .working, .failed: true
+    case .ready: isModalOnScreen
     case .idle, .checking, .handingOff, .presenting: false
     }
   }

@@ -22,6 +22,10 @@ final class BatchShareModel {
   private(set) var phase = Phase.idle
   private(set) var requests: [ShareModel.Request] = []
   private(set) var states: [ItemState] = []
+  /// Whether the progress sheet has appeared since it was last dismissed. A batch that gets ready in the background
+  /// before the sheet appeared presents the share sheet directly on return, since a sheet SwiftUI never showed never
+  /// calls `onDismiss`.
+  private(set) var isModalOnScreen = false
   let downloads: OriginalDownloads
   let videoDownloads: VideoDownloads?
   @ObservationIgnored let presenter: any SharePresenting
@@ -117,8 +121,13 @@ final class BatchShareModel {
     end()
   }
 
+  func modalDidAppear() {
+    isModalOnScreen = true
+  }
+
   /// The modal has gone: present the share sheet if that is why it went, or stop if something else closed it.
   func modalDidDismiss() {
+    isModalOnScreen = false
     switch phase {
     case .handingOff(let items): present(items)
     case .working, .failed, .ready: cancel()
@@ -295,7 +304,7 @@ final class BatchShareModel {
       return
     }
     if case .ready(let items) = phase {
-      phase = .handingOff(items)
+      if isModalOnScreen { phase = .handingOff(items) } else { present(items) }
     } else if resumesOnActive {
       resumesOnActive = false
       launch(showingModal: true)
