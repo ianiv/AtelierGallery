@@ -113,14 +113,17 @@ extension GridView {
     selection.prune { !gone.contains($0) }
   }
 
-  /// Escape leaves selection mode, but not while a batch's sheet or the share sheet is up: it closes those.
-  var escapeEndsSelection: Bool { selection.isSelecting && batch.isIdle }
+  /// Escape leaves selection mode, but not while a batch's sheet, the share sheet or one of RootView's sheets or
+  /// alerts is up: it closes those.
+  var escapeEndsSelection: Bool {
+    selection.isSelecting && batch.isIdle && app.pendingPairing == nil && !app.isShowingConnect && app.linkError == nil
+  }
 
   func claimEscape() {
     if escapeEndsSelection {
-      EscapeCommand.claim("Done Selecting") { selection.end() }
+      EscapeCommand.claim("Done Selecting", owner: escapeOwner) { selection.end() }
     } else {
-      EscapeCommand.release()
+      EscapeCommand.release(owner: escapeOwner)
     }
   }
 

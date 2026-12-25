@@ -18,6 +18,7 @@ struct GridView: View {
   @State private var batchBox = LazyBox<BatchShareModel>()
   @State var drag = SelectionDrag()
   @State var showsLimitHint = false
+  @State var escapeOwner = UUID()
 
   static let limitMessage = "You can share up to \(GridSelection.limit) items at a time"
 
@@ -67,7 +68,7 @@ struct GridView: View {
       .sensoryFeedback(.error, trigger: model.ratings.failureCount) { _, _ in isOnTop }
       .task { await model.loadFirstPage() }
       .onDisappear {
-        EscapeCommand.release()
+        EscapeCommand.release(owner: escapeOwner)
         model.stopPrefetching()
         batch.cancel()
         if batch.isIdle { selection.end() }

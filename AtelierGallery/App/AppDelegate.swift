@@ -25,6 +25,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 @MainActor
 enum EscapeCommand {
   struct Claim {
+    let owner: UUID
     let title: String
     let action: () -> Void
   }
@@ -33,13 +34,14 @@ enum EscapeCommand {
     didSet { UIMenuSystem.main.setNeedsRebuild() }
   }
 
-  /// Escape calls `action` until `release(_:)`, replacing any earlier claim.
-  static func claim(_ title: String, action: @escaping () -> Void) {
-    current = Claim(title: title, action: action)
+  /// Escape calls `action` until `owner` releases it or another owner claims it.
+  static func claim(_ title: String, owner: UUID, action: @escaping () -> Void) {
+    current = Claim(owner: owner, title: title, action: action)
   }
 
-  static func release() {
-    guard current != nil else { return }
+  /// Gives up `owner`'s claim, leaving another owner's in place, as a grid in another window may hold it.
+  static func release(owner: UUID) {
+    guard current?.owner == owner else { return }
     current = nil
   }
 
