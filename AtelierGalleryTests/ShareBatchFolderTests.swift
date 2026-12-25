@@ -36,11 +36,13 @@ import Testing
 
   @Test func sweepRemovesOnlyFoldersFromBeforeLaunch() async throws {
     let shareRoot = root.appending(component: "Share")
+    let launch = Date.now
     let old = ShareBatchFolder(root: shareRoot)
     _ = try old.add([try file("old.png", in: "a")])
-    try await Task.sleep(for: .milliseconds(50))
-    let launch = Date.now
-    try await Task.sleep(for: .milliseconds(50))
+    var created = URLResourceValues()
+    created.creationDate = launch.addingTimeInterval(-60)
+    var oldURL = old.url
+    try oldURL.setResourceValues(created)
     let new = ShareBatchFolder(root: shareRoot)
     _ = try new.add([try file("new.png", in: "b")])
     await ShareBatchFolder.sweep(root: shareRoot, madeBefore: launch)
