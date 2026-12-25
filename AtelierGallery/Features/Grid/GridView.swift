@@ -141,7 +141,7 @@ struct GridView: View {
     .simultaneousGesture(pinch)
     .refreshable {
       await model.refresh()
-      pruneSelection()
+      await reconcileSelection()
     }
     .accessibilityIdentifier("grid.scroll")
   }

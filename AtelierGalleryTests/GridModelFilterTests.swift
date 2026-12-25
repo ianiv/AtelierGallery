@@ -114,6 +114,17 @@ struct GridModelFilterTests {
     #expect(model.images.allSatisfy { $0.rating == 5 })
   }
 
+  @Test func unshownWaitsForTheWholeFilteredListAfterARefresh() async {
+    let project = FakeProject(count: 1200, image: { FakeProject.mixed($0) })
+    let model = model(project, filter: Self.fiveStars)
+    await model.loadFirstPage()
+    await model.refresh()
+    let matching = FakeProject.image(1199).id
+    let hidden = FakeProject.image(1198).id
+    #expect(await model.unshown(among: [matching, hidden]) == [hidden])
+    #expect(model.index(of: matching) != nil)
+  }
+
   @Test func anImageRatedOutOfTheFilterStaysUntilTheFilterChanges() async {
     let model = model(FakeProject(count: 60, image: { FakeProject.mixed($0) }), filter: Self.fiveStars)
     await model.loadFirstPage()

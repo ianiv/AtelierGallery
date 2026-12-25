@@ -105,6 +105,14 @@ extension GridView {
     )
   }
 
+  /// After a refresh, loads the selected items again and drops those the Mac no longer lists.
+  func reconcileSelection() async {
+    guard selection.isSelecting else { return }
+    let gone = await model.unshown(among: selection.selected)
+    guard !gone.isEmpty else { return }
+    selection.prune { !gone.contains($0) }
+  }
+
   /// Escape leaves selection mode, but not while a batch's sheet or the share sheet is up: it closes those.
   var escapeEndsSelection: Bool { selection.isSelecting && batch.isIdle }
 

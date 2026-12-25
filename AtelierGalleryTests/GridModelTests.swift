@@ -295,4 +295,31 @@ struct GridModelTests {
     #expect(model.images.count == GridModel.pageSize)
     #expect(project.cursors == [nil, "200", nil])
   }
+
+  @Test func unshownPagesBackInImagesPastTheFirstPageAfterARefresh() async {
+    let project = FakeProject(count: 500)
+    let model = model(project)
+    await model.loadFirstPage()
+    await model.loadNextPage()
+    await model.refresh()
+    let kept: Set = [FakeProject.image(10).id, FakeProject.image(350).id]
+    #expect(await model.unshown(among: kept).isEmpty)
+    #expect(model.index(of: FakeProject.image(350).id) == 350)
+    #expect(model.canLoadMore)
+  }
+
+  @Test func unshownNamesOnlyWhatTheWholeListLacks() async {
+    let model = model(FakeProject(count: 500))
+    await model.refresh()
+    let gone = ImageID("gone")
+    #expect(await model.unshown(among: [FakeProject.image(10).id, gone]) == [gone])
+    #expect(model.images.count == 500)
+  }
+
+  @Test func unshownNamesNothingWhenLoadingStopsEarly() async {
+    let model = model(FakeProject(count: 500, failure: GalleryError.unreachable(.timedOut), successes: 1))
+    await model.refresh()
+    #expect(await model.unshown(among: [FakeProject.image(450).id]).isEmpty)
+    #expect(model.error == .unreachable(.timedOut))
+  }
 }

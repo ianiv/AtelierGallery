@@ -387,3 +387,15 @@ private nonisolated func capture<Value>(_ body: () async throws -> Value) async 
     return .failure(error)
   }
 }
+
+extension GridModel {
+  /// Pages in until each of `ids` is shown, and returns those the whole list, once loaded, doesn't show. Returns none
+  /// when loading stops before the end, since the rest may still hold them.
+  func unshown(among ids: Set<ImageID>) async -> Set<ImageID> {
+    for id in ids where index(of: id) == nil {
+      await ensureLoaded(id)
+    }
+    guard !canLoadMore else { return [] }
+    return ids.filter { index(of: $0) == nil }
+  }
+}
