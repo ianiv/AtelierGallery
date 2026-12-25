@@ -24,8 +24,13 @@ extension GridView {
       }
     } else if !model.images.isEmpty {
       ToolbarItem(placement: .topBarTrailing) {
-        Button("Select") { selection.begin() }
-          .accessibilityIdentifier("grid.select")
+        Button {
+          selection.begin()
+        } label: {
+          Label("Select", systemImage: "checkmark.circle")
+        }
+        .labelStyle(.iconOnly)
+        .accessibilityIdentifier("grid.select")
       }
     }
   }
