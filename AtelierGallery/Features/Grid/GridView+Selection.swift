@@ -105,7 +105,18 @@ extension GridView {
     )
   }
 
-  /// Drops selected items the grid no longer shows, after a filter change or a refresh.
+  /// Escape leaves selection mode, but not while a batch's sheet or the share sheet is up: it closes those.
+  var escapeEndsSelection: Bool { selection.isSelecting && batch.isIdle }
+
+  func claimEscape() {
+    if escapeEndsSelection {
+      EscapeCommand.claim("Done Selecting") { selection.end() }
+    } else {
+      EscapeCommand.release()
+    }
+  }
+
+  /// Drops selected items the grid no longer shows, after a filter change.
   func pruneSelection() {
     guard selection.isSelecting else { return }
     selection.prune { model.image(withID: $0) != nil }

@@ -39,11 +39,8 @@ struct GridView: View {
       .toolbar { toolbar }
       .toolbar(selection.isSelecting ? .visible : .hidden, for: .bottomBar)
       .overlay(alignment: .bottom) { limitHint }
-      .background {
-        EscapeKey(isActive: selection.isSelecting) { selection.end() }
-          .frame(width: 0, height: 0)
-          .accessibilityHidden(true)
-      }
+      .onChange(of: escapeEndsSelection) { claimEscape() }
+      .onAppear { claimEscape() }
       .sensoryFeedback(.warning, trigger: selection.limitHintCount)
       .task(id: selection.limitHintCount) { await showLimitHint() }
       .sheet(
@@ -70,6 +67,7 @@ struct GridView: View {
       .sensoryFeedback(.error, trigger: model.ratings.failureCount) { _, _ in isOnTop }
       .task { await model.loadFirstPage() }
       .onDisappear {
+        EscapeCommand.release()
         model.stopPrefetching()
         batch.cancel()
         if batch.isIdle { selection.end() }
