@@ -170,7 +170,7 @@ final class SelectionDrag {
         guard let self, !self.tick() else { break }
         try? await Task.sleep(for: .milliseconds(16))
       }
-      self?.autoScroll = nil
+      if !Task.isCancelled { self?.autoScroll = nil }
     }
   }
 
